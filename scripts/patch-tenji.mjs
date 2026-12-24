@@ -186,6 +186,8 @@ const verification = [
   [finalExtensions.includes("useGrantPluginPermissions"), "Plugin permission approval flow"],
   [finalExtensions.includes("useGetMarketplaceExtensions"), "Seanime marketplace API integration"],
   [finalExtensions.includes("useGetExtensionUserConfig"), "Extension preferences support"],
+  [finalExtensions.includes("Plugin tray settings"), "Plugin tray settings"],
+  [finalExtensions.includes("useSetPluginSettingsPinnedTrays"), "Pinned plugin tray API"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
   [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
   [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
