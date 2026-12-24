@@ -9,6 +9,11 @@ const pkgPath = path.join(root, "package.json");
 const pkg = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 pkg.dependencies = pkg.dependencies || {};
 pkg.dependencies["seanime-server"] = "file:modules/seanime-server";
+// Expo SDK 58 / ExpoModulesCore 58 expects the React Native 0.88.1
+// RCTStatusBarAppearance Objective-C class. Tenji upstream was still pinned
+// to react-native-tvos 0.88.0-0, which predates that exported class and causes
+// dyld to abort at launch when ExpoModulesCore is loaded.
+pkg.dependencies["react-native"] = "npm:react-native-tvos@0.88.1-0";
 write("package.json", JSON.stringify(pkg, null, 2) + "\n");
 
 const configPath = path.join(root, "app.config.ts");
@@ -214,6 +219,7 @@ const torrentEndpointPath = "src/api/generated/endpoints.ts";
 const torrentEndpoints = read(torrentEndpointPath);
 const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
+  [finalPackage.dependencies?.["react-native"] === "npm:react-native-tvos@0.88.1-0", "React Native TV 0.88.1 ABI aligned with Expo SDK 58"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
   [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS localhost ATS exception"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
