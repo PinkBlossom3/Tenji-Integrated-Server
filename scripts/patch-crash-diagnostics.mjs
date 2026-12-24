@@ -72,7 +72,6 @@ insertLog('    try startSilentAudio()', '    appendDiagnosticLog("config ready; 
 insertLog("    lock.lock()\n    let shouldStartServer", '    appendDiagnosticLog("keep-alive audio prepared")')
 insertLog("        MobileEnableCrashRecording(crashDirURL.path)", '        appendDiagnosticLog("background startup task entered")')
 insertLog("        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)", '        appendDiagnosticLog("Go crash recording enabled; calling MobileStartServer")')
-insertLog('        setState("running", error: nil)', '        appendDiagnosticLog("MobileStartServer returned; awaiting native failure events")')
 const failureAnchor = "  private static func handleFailure(_ reason: String) {"
 if (!swift.includes('appendDiagnosticLog("native server failure:')) {
   if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
