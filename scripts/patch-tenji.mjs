@@ -104,8 +104,11 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                     try {
                         const response = await fetch(localUrl + "/api/v1/status", { signal: controller.signal })
                         if (response.ok) {
-                            ready = true
-                            break
+                            const serverStatus = await response.json() as { serverReady?: boolean }
+                            if (serverStatus.serverReady === true) {
+                                ready = true
+                                break
+                            }
                         }
                     } catch {
                         // The native server process may be running before Echo is ready.
