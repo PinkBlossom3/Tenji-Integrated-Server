@@ -14,6 +14,8 @@ Integration workspace for embedding the Seanime Go backend directly into Tenji, 
 - Keeps the server-side plugin runtime and marketplace API in the embedded Seanime backend; the Tenji screen does not replace or emulate that runtime.
 - Native Tenji can manage, install, configure, and authorize plugins. For plugins that provide custom trays or panels in Seanime's web client, the Extensions & Plugins screen also provides an **Open Seanime web interface** shortcut to the embedded server in the device browser; those custom web panels are not rendered inside Tenji's native screens.
 - Preserves Tenji's existing player, manga reader, downloads, library, and offline features by keeping the original Tenji client and connecting it to the embedded backend.
+- **Preserves torrent streaming end-to-end:** Tenji's existing torrent picker/controller, torrent settings and provider search, Seanime's `/api/v1/torrentstream/*` endpoints, stream-state WebSocket events, and native MPV playback handoff remain in the original Tenji app. The embedded Go backend is built from the full Seanime source (including its torrentstream, torrent client, direct-stream, and handler packages); it is not a reduced API-only server.
+- The local Tenji server URL is the same origin used for torrent API requests and media stream URLs, so the torrent stream is served by the embedded Seanime process and played by Tenji's existing player. No separate Seanime Server app or manually entered server address is required for the default embedded setup.
 
 ## Build an unsigned iOS IPA
 
