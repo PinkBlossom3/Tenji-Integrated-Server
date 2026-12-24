@@ -116,6 +116,7 @@ export default function ExtensionsAndPluginsScreen() {
         ...(all.data?.extensions ?? []).map(ext => ({ ext, disabled: false, invalid: undefined as Extension_InvalidExtension | undefined })),
         ...(all.data?.disabledExtensions ?? []).map(ext => ({ ext, disabled: true, invalid: undefined as Extension_InvalidExtension | undefined })),
         ...(all.data?.invalidExtensions ?? []).map(item => ({ ext: item.extension, disabled: false, invalid: item })),
+        ...(all.data?.invalidUserConfigExtensions ?? []).map(item => ({ ext: item.extension, disabled: false, invalid: item })),
     ], [all.data])
     const installedIds = React.useMemo(() => new Set(installed.map(item => item.ext.id)), [installed])
     const source = tab === "installed" ? installed.map(item => item.ext) : marketplace.data ?? []
