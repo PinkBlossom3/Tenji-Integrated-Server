@@ -57,7 +57,9 @@ jobs:
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20260602190626-68735029466e
           go install golang.org/x/mobile/cmd/gobind@v0.0.0-20260602190626-68735029466e
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
-          gomobile init
+          # iOS binding does not need gomobile init/OpenAL. It also installs gobind@latest,
+          # overriding the pinned gobind version and repeating an unnecessary tool build.
+          mkdir -p "$(go env GOPATH)/pkg/gomobile"
 
       - name: Build Seanime web assets
         working-directory: work/seanime/seanime-web
@@ -83,7 +85,7 @@ jobs:
           echo "Go version: $(go version)"
           echo "gomobile version: $(gomobile version)"
           echo "Starting iOS XCFramework build at $(date -u)"
-          gomobile bind -v -x -ldflags "-s -w -checklinkname=0" -target=ios -o "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework" ./mobile
+          gomobile bind -work -v -x -ldflags "-s -w -checklinkname=0" -target=ios -o "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework" ./mobile 2>&1 | tee "$RUNNER_TEMP/gomobile-bind.log"
           echo "Finished iOS XCFramework build at $(date -u)"
           test -d "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework"
 
@@ -132,3 +134,12 @@ jobs:
           path: Tenji-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
+
+      - name: Upload gomobile diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gomobile-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/gomobile-bind.log
+          if-no-files-found: ignore
+          retention-days: 7
