@@ -10,6 +10,8 @@ Integration workspace for embedding the Seanime Go backend directly into Tenji, 
 - Starts the embedded server automatically on first launch and restarts it on later launches whenever Tenji is configured to use its local server.
 - Connects Tenji to the local server at `http://127.0.0.1:43211`.
 - Adds **Settings → App → Embedded Server**, with native process state, keep-alive state, data directory, HTTP reachability check, start, stop, and refresh controls.
+- Adds **Settings → Extensions & Plugins**, using Seanime's real extension APIs and marketplace: browse and filter plugins/providers, install from marketplace or manifest, import repositories, enable/disable, uninstall, update safe extensions, approve plugin permissions, and edit extension preferences.
+- Keeps the server-side plugin runtime and marketplace API in the embedded Seanime backend; the Tenji screen does not replace or emulate that runtime.
 - Preserves Tenji's existing player, manga reader, downloads, library, and offline features by keeping the original Tenji client and connecting it to the embedded backend.
 
 ## Build an unsigned iOS IPA
