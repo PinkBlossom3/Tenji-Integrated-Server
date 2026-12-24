@@ -1,7 +1,7 @@
 import * as React from "react"
 import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { getStatus, startServer, stopServer, type SeanimeServerStatus } from "seanime-server"
+import { copyToClipboard, getStatus, readDiagnosticsLog, startServer, stopServer, type SeanimeServerStatus } from "seanime-server"
 import { useServerUrl, useSetServerUrl } from "@/atoms/server.atoms"
 import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
 import { toast } from "@/lib/utils/toast"
@@ -33,6 +33,7 @@ export default function EmbeddedServerScreen() {
     const [reachability, setReachability] = React.useState<Reachability>("checking")
     const [reachabilityError, setReachabilityError] = React.useState<string | null>(null)
     const [busy, setBusy] = React.useState(false)
+    const [diagnosticsPath, setDiagnosticsPath] = React.useState("Documents/Tenji-Logs/startup.log")
     const refreshInFlight = React.useRef(false)
     const refreshRequested = React.useRef(false)
 
@@ -139,6 +140,21 @@ export default function EmbeddedServerScreen() {
         )
     }, [refresh])
 
+    const loadDiagnostics = React.useCallback(async () => {
+        try {
+            const result = await readDiagnosticsLog()
+            setDiagnosticsPath(result.path)
+            if (!result.content) {
+                toast.info("No startup events have been recorded yet")
+                return
+            }
+            copyToClipboard(result.content)
+            toast.success("Startup log copied to clipboard")
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not read startup log")
+        }
+    }, [])
+
     const running = nativeStatus?.isRunning === true
     const connected = reachability === "connected"
 
@@ -199,6 +215,17 @@ export default function EmbeddedServerScreen() {
                 <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void refresh()} className="rounded-xl border border-border p-4 items-center">
                     <Text className="font-semibold text-foreground">Refresh status now</Text>
                 </TouchableOpacity>
+                <View className="rounded-xl border border-border p-4 gap-3">
+                    <Text className="text-base font-semibold text-foreground">Crash diagnostics</Text>
+                    <Text className="text-xs text-muted-foreground">
+                        Startup events and native failure details are saved automatically. Copy the log here if Tenji closes before you can open Files.
+                    </Text>
+                    <Text selectable className="text-xs text-muted-foreground">{diagnosticsPath}</Text>
+                    <TouchableOpacity accessibilityRole="button" onPress={() => void loadDiagnostics()} className="rounded-lg bg-primary p-3 items-center">
+                        <Text className="font-semibold text-primary-foreground">Copy startup log</Text>
+                    </TouchableOpacity>
+                </View>
+
                 <Text className="text-xs text-muted-foreground">
                     The embedded server can be stopped without closing Tenji. iOS may still suspend or terminate background apps, which can interrupt server availability.
                 </Text>
