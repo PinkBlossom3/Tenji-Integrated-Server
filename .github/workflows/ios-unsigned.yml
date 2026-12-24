@@ -6,7 +6,9 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/ios-unsigned.yml"
-      - "scripts/**"\n      - "integration/**"\n      - "app/**"
+      - "scripts/**"
+      - "integration/**"
+      - "app/**"
 
 permissions:
   contents: read
@@ -79,7 +81,9 @@ jobs:
           mkdir -p work/tenji/native-artifacts/ios
           cp -R work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework work/tenji/native-artifacts/ios/
           cp work/server-mobile/plugins/withSeanimeServerNative.js work/tenji/plugins/withSeanimeServerNative.js
-          mkdir -p "work/tenji/app/(app)/(tabs)/(profile)"\n          cp integration/embedded-server.tsx "work/tenji/app/(app)/(tabs)/(profile)/embedded-server.tsx"\n          node scripts/patch-tenji.mjs work/tenji
+          mkdir -p "work/tenji/app/(app)/(tabs)/(profile)"
+          cp integration/embedded-server.tsx "work/tenji/app/(app)/(tabs)/(profile)/embedded-server.tsx"
+          node scripts/patch-tenji.mjs work/tenji
 
       - name: Install Tenji dependencies and generate iOS project
         working-directory: work/tenji
