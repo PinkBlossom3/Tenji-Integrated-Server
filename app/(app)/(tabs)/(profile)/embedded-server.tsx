@@ -4,7 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context"
 import { getStatus, startServer, stopServer, type SeanimeServerStatus } from "seanime-server"
 import { useServerUrl, useSetServerUrl } from "@/atoms/server.atoms"
 import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
-import { toast } from "@/lib/utils/toast"
+import { toast } from "@/lib/utils/toast"\nimport { useServerConnectionState } from "@/lib/offline"
 
 const DEFAULT_PORT = 43211
 const DEFAULT_URL = `http://127.0.0.1:${DEFAULT_PORT}`
@@ -12,7 +12,7 @@ const DEFAULT_URL = `http://127.0.0.1:${DEFAULT_PORT}`
 type Reachability = "checking" | "connected" | "disconnected"
 
 export default function EmbeddedServerScreen() {
-    const configuredUrl = useServerUrl()
+    const configuredUrl = useServerUrl()\n    const tenjiConnectionState = useServerConnectionState()
     const setServerUrl = useSetServerUrl()
     const [nativeStatus, setNativeStatus] = React.useState<SeanimeServerStatus | null>(null)
     const [reachability, setReachability] = React.useState<Reachability>("checking")
@@ -94,7 +94,7 @@ export default function EmbeddedServerScreen() {
                 </View>
 
                 <View className="rounded-xl border border-border p-4 gap-3">
-                    <Text className="text-base font-semibold text-foreground">Tenji connection</Text>
+                    <Text className="text-base font-semibold text-foreground">Tenji connection</Text>\n                    <View className="flex-row items-center justify-between">\n                        <Text className="text-sm text-muted-foreground">App connection state</Text>\n                        <Text className={tenjiConnectionState === "connected" ? "text-sm font-semibold text-green-400" : "text-sm font-semibold text-amber-400"}>{tenjiConnectionState}</Text>\n                    </View>
                     <View className="flex-row items-center justify-between">
                         <Text className="text-sm text-muted-foreground">HTTP health check</Text>
                         <Text className={connected ? "text-sm font-semibold text-green-400" : "text-sm font-semibold text-red-400"}>
