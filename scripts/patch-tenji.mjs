@@ -29,6 +29,13 @@ if (!nativePlugin.includes("NSLocalNetworkUsageDescription")) {
 
 const profilePath = "app/(app)/(tabs)/(profile)/index.tsx";
 let profile = read(profilePath);
+if (!profile.includes('label="Extensions & Plugins"')) {
+  const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
+  if (!profile.includes(marker)) throw new Error("Could not find settings insertion point for Extensions & Plugins");
+  const entry = '                        <ProfileMenuItem\n                            icon="extension-puzzle-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
+  profile = profile.replace(marker, entry + marker);
+  write(profilePath, profile);
+}
 if (!profile.includes('label="Embedded Server"')) {
   const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
   if (!profile.includes(marker)) throw new Error("Could not find Change Server URL settings entry");
@@ -41,10 +48,13 @@ const layoutPath = "app/(app)/(tabs)/(profile)/_layout.tsx";
 let layout = read(layoutPath);
 if (!layout.includes('name="embedded-server"')) {
   layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="embedded-server" />');
-  write(layoutPath, layout);
 }
+if (!layout.includes('name="extensions-and-plugins"')) {
+  layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="extensions-and-plugins" />');
+}
+write(layoutPath, layout);
 
-for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-server/src/index.ts", "app/(app)/(tabs)/(profile)/embedded-server.tsx"]) {
+for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-server/src/index.ts", "app/(app)/(tabs)/(profile)/embedded-server.tsx", "app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx"]) {
   if (!fs.existsSync(path.join(root, required))) throw new Error("Missing integrated file: " + required);
 }
 
@@ -169,6 +179,8 @@ const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local networking permission"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
+  [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
+  [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
   [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
   [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
@@ -179,4 +191,4 @@ for (const [passed, name] of verification) {
   if (!passed) throw new Error("Integration verification failed: " + name);
 }
 
-console.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated and verified.");
+console.log("Embedded server, Extensions & Plugins marketplace, automatic first-launch provisioning, Settings routes, and Expo plugin integrated and verified.");
