@@ -39,18 +39,21 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: 5rahim/seanime-tenji
+          ref: cc29022fcc986e7ab8a3810b6922da4ec7e626c7
           path: work/tenji
 
       - name: Checkout Seanime server mobile bridge
         uses: actions/checkout@v4
         with:
           repository: 5rahim/seanime-server-mobile
+          ref: d5a9557a5d2f6c49e2e2d8d9ff64fec22284cc91
           path: work/server-mobile
 
       - name: Checkout Seanime backend
         uses: actions/checkout@v4
         with:
           repository: 5rahim/seanime
+          ref: d4d58b22fa690093da572083d163f60cc8725104
           path: work/seanime
 
       - name: Set up Go
