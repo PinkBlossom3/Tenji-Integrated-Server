@@ -55,6 +55,10 @@ func StopServer() {
 
 const swiftPath = path.join(mobileRepo, "modules/seanime-server/ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
+swift = swift.replace(
+  '  private static func handleFailure(_ reason: String) {',
+  '  private static func handleFailure(_ reason: String) {\\n    if reason == "server stopped" {\\n      lock.lock()\\n      serverStarted = false\\n      lock.unlock()\\n      startedAt = nil\\n      setState("stopped", error: nil)\\n      return\\n    }'
+)
 const oldStop = `  static func stop() -> [String: Any] {
     setState("stopping", error: nil)
     stopSilentAudio()
