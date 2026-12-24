@@ -26,9 +26,20 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
 // Info.plist config here duplicated upstream behaviour and caused brittle
 // patching against changes in the plugin's formatting.
 const nativePluginPath = "plugins/withSeanimeServerNative.js";
-const nativePlugin = read(nativePluginPath);
+let nativePlugin = read(nativePluginPath);
 if (!nativePlugin.includes("withInfoPlist") || !nativePlugin.includes("NSLocalNetworkUsageDescription")) {
   throw new Error("Upstream Seanime Expo plugin is missing its iOS local-network configuration");
+}
+// Localhost HTTP is the embedded server transport. Permit only Apple's local
+// networking ATS exception rather than enabling arbitrary cleartext traffic.
+if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
+  const marker = '        plist.NSLocalNetworkUsageDescription =';
+  if (!nativePlugin.includes(marker)) throw new Error("Could not find iOS local-network plist insertion point");
+  nativePlugin = nativePlugin.replace(
+    marker,
+    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true }\\n' + marker
+  );
+  write(nativePluginPath, nativePlugin);
 }
 
 
@@ -192,6 +203,7 @@ const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
+  [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS localhost ATS exception"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
