@@ -1,5 +1,5 @@
 import * as React from "react"
-import { ActivityIndicator, Alert, Image, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native"
+import { ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native"
 import { useServerMutation } from "@/api/client/requests"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
 import type { Extension_Extension, Extension_InvalidExtension } from "@/api/generated/types"
@@ -156,6 +156,13 @@ export default function ExtensionsAndPluginsScreen() {
         <View className="flex-1 bg-background">
             <ProfileSubpageHeader title="Extensions & Plugins" detail="Install and manage Seanime plugins and content providers" />
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }} keyboardShouldPersistTaps="handled">
+                <View className="rounded-xl border border-border bg-card p-4 gap-2">
+                    <Text className="font-semibold text-foreground">Full Seanime plugin interface</Text>
+                    <Text className="text-xs text-muted-foreground">Plugins that provide their own custom trays or web panels use Seanime's web interface. Open it to access those plugin-specific screens; extension installation and settings remain available here in Tenji.</Text>
+                    <TouchableOpacity onPress={() => { void Linking.openURL("http://127.0.0.1:43211").catch(error => toast.error(error instanceof Error ? error.message : "Could not open the Seanime interface.")) }} className="rounded-xl border border-border p-3 items-center">
+                        <Text className="font-semibold text-foreground">Open Seanime web interface</Text>
+                    </TouchableOpacity>
+                </View>
                 <View className="flex-row gap-2">
                     {(["installed", "marketplace"] as const).map(value => (
                         <TouchableOpacity key={value} onPress={() => { setTab(value); setCategory("all"); setLanguage("all") }} className={`flex-1 rounded-xl p-3 items-center ${tab === value ? "bg-primary" : "border border-border bg-card"}`}>
