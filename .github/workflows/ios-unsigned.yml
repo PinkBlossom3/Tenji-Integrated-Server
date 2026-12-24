@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+# Pushes during a build replace the pending run instead of filling the macOS queue.
+concurrency:
+  group: tenji-unsigned-ios-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-ios:
     runs-on: macos-15
@@ -73,8 +78,18 @@ jobs:
 
       - name: Build native SeanimeCore framework
         working-directory: work/seanime
+        timeout-minutes: 35
+        env:
+          GOMAXPROCS: 4
         run: |
-          gomobile bind -ldflags "-s -w -checklinkname=0" -target=ios -o "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework" ./mobile
+          set -euxo pipefail
+          echo "Go version: $(go version)"
+          echo "gomobile version: $(gomobile version)"
+          echo "Starting iOS XCFramework build at $(date -u)"
+          gomobile bind -v -x -ldflags "-s -w -checklinkname=0" -target=ios -o "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework" ./mobile
+          echo "Finished iOS XCFramework build at $(date -u)"
+          test -d "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework"
+
 
       - name: Inject native server module into Tenji
         run: |
