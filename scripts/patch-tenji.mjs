@@ -119,10 +119,10 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                     setIsProvisioning(false)
                     router.replace("/(app)/(tabs)/(library)")
                 }
-            } catch {
+            } catch (error) {
                 if (!cancelled) {
                     setIsProvisioning(false)
-                    if (pathname !== "/set-server-url") router.replace("/(out)/set-server-url")
+                    setStartupError(error instanceof Error ? error.message : "The embedded server could not start.")
                 }
             }
         }
