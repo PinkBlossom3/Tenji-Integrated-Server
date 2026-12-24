@@ -56,7 +56,7 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
 let wrapper = read(wrapperPath);
-wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, View } from "react-native"');
+wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, Text, View } from "react-native"');
 if (!wrapper.includes('from "seanime-server"')) {
   wrapper = wrapper.replace(
     'import { ApiLoaders } from "@/api/components/api-loaders"',
@@ -90,7 +90,23 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                     ? current
                     : await startServer({ port: 43211 })
                 if (cancelled) return
-                await setServerUrl(status.url || "http://127.0.0.1:43211")
+                const localUrl = status.url || "http://127.0.0.1:43211"
+                let ready = false
+                for (let attempt = 0; attempt < 40; attempt++) {
+                    if (cancelled) return
+                    try {
+                        const response = await fetch(localUrl + "/api/v1/status")
+                        if (response.ok) {
+                            ready = true
+                            break
+                        }
+                    } catch {
+                        // The native server process may be running before Echo is ready.
+                    }
+                    await new Promise(resolve => setTimeout(resolve, 500))
+                }
+                if (!ready) throw new Error("The embedded Seanime server did not become ready.")
+                await setServerUrl(localUrl)
                 if (!cancelled) {
                     setIsProvisioning(false)
                     router.replace("/(app)/(tabs)/(library)")
