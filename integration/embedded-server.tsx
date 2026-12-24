@@ -34,29 +34,39 @@ export default function EmbeddedServerScreen() {
     const [reachabilityError, setReachabilityError] = React.useState<string | null>(null)
     const [busy, setBusy] = React.useState(false)
     const refreshInFlight = React.useRef(false)
+    const refreshRequested = React.useRef(false)
 
     const refresh = React.useCallback(async () => {
-        if (refreshInFlight.current) return
+        if (refreshInFlight.current) {
+            refreshRequested.current = true
+            return
+        }
         refreshInFlight.current = true
         try {
-            const status = await getStatus()
-            setNativeStatus(status)
-            const url = status.url || DEFAULT_URL
-            try {
-                await checkServerHealth(url)
-                setReachability("connected")
-                setReachabilityError(null)
-                if (configuredUrl !== url) await setServerUrl(url)
-            } catch (error) {
-                setReachability("disconnected")
-                setReachabilityError(error instanceof Error ? error.message : "No response from local server")
-            }
-        } catch (error) {
-            setNativeStatus(null)
-            setReachability("disconnected")
-            setReachabilityError(error instanceof Error ? error.message : "Native server module unavailable")
+            do {
+                refreshRequested.current = false
+                try {
+                    const status = await getStatus()
+                    setNativeStatus(status)
+                    const url = status.url || DEFAULT_URL
+                    try {
+                        await checkServerHealth(url)
+                        setReachability("connected")
+                        setReachabilityError(null)
+                        if (configuredUrl !== url) await setServerUrl(url)
+                    } catch (error) {
+                        setReachability("disconnected")
+                        setReachabilityError(error instanceof Error ? error.message : "No response from local server")
+                    }
+                } catch (error) {
+                    setNativeStatus(null)
+                    setReachability("disconnected")
+                    setReachabilityError(error instanceof Error ? error.message : "Native server module unavailable")
+                }
+            } while (refreshRequested.current)
         } finally {
             refreshInFlight.current = false
+            if (refreshRequested.current) void refresh()
         }
     }, [configuredUrl, setServerUrl])
 
@@ -69,6 +79,11 @@ export default function EmbeddedServerScreen() {
     const start = React.useCallback(async () => {
         setBusy(true)
         try {
+            // If the native process claims to be running but its HTTP health
+            // endpoint is dead, stop it cleanly before attempting recovery.
+            if (nativeStatus?.isRunning && reachability !== "connected") {
+                await stopServer()
+            }
             const started = await startServer({ port: DEFAULT_PORT })
             setNativeStatus(started)
             const url = started.url || DEFAULT_URL
@@ -94,7 +109,7 @@ export default function EmbeddedServerScreen() {
         } finally {
             setBusy(false)
         }
-    }, [refresh, setServerUrl])
+    }, [nativeStatus?.isRunning, reachability, refresh, setServerUrl])
 
     const stop = React.useCallback(() => {
         Alert.alert(
@@ -174,8 +189,8 @@ export default function EmbeddedServerScreen() {
                     </Text>
                 </View>
 
-                <TouchableOpacity accessibilityRole="button" disabled={busy || running} onPress={() => void start()} className="rounded-xl bg-primary p-4 items-center">
-                    {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running ? "Server is running" : "Start embedded server"}</Text>}
+                <TouchableOpacity accessibilityRole="button" disabled={busy || (running && connected)} onPress={() => void start()} className="rounded-xl bg-primary p-4 items-center">
+                    {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running && connected ? "Server is running" : running ? "Recover embedded server" : "Start embedded server"}</Text>}
                 </TouchableOpacity>
 
                 <TouchableOpacity accessibilityRole="button" disabled={busy || !running} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
