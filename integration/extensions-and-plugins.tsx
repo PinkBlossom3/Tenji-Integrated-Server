@@ -149,7 +149,7 @@ export default function ExtensionsAndPluginsScreen() {
     ])
     const grantPermissions = (ext: Extension_Extension) => Alert.alert("Grant plugin permissions", `Allow "${ext.name}" to use the permissions listed in its manifest? Only grant permissions to plugins you trust.`, [
         { text: "Cancel", style: "cancel" },
-        { text: "Grant", onPress: () => void perform(ext.id, async () => { await grant.mutateAsync({ id: ext.id, clientId: getClientIdentity().clientId }); toast.success("Plugin permissions granted") }) },
+        { text: "Grant", onPress: () => void perform(ext.id, async () => { await grant.mutateAsync({ id: ext.id, clientId: getClientIdentity().clientId }) }) },
     ])
 
     return (
