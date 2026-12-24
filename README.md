@@ -29,4 +29,4 @@ The IPA is intentionally unsigned. A successful GitHub Actions run and uploaded 
 
 ## iOS limitation
 
-The native bridge's iOS stop operation exits Tenji because the current Go server bridge does not expose a graceful in-process shutdown. The Settings screen warns before stopping. iOS can also suspend or terminate background apps; the mobile keep-alive is best-effort and cannot guarantee continuous server availability when Tenji is backgrounded.
+The integration adds a graceful Go/Echo shutdown bridge so the Settings stop control can stop the server without closing Tenji. iOS can still suspend or terminate background apps; the mobile keep-alive is best-effort and cannot guarantee continuous server availability when Tenji is backgrounded.
