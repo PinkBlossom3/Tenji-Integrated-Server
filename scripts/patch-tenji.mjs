@@ -49,7 +49,7 @@ let profile = read(profilePath);
 if (!profile.includes('label="Extensions & Plugins"')) {
   const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
   if (!profile.includes(marker)) throw new Error("Could not find settings insertion point for Extensions & Plugins");
-  const entry = '                        <ProfileMenuItem\n                            icon="extension-puzzle-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
+  const entry = '                        <ProfileMenuItem\n                            icon="apps-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
   profile = profile.replace(marker, entry + marker);
   write(profilePath, profile);
 }
