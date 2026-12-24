@@ -305,7 +305,7 @@ export default function ExtensionsAndPluginsScreen() {
                         </View>
                     )
                 })}
-                {!filtered.length && !all.isLoading && !marketplace.isLoading ? <Text className="py-10 text-center text-muted-foreground">No extensions found.</Text> : null}
+                {!filtered.length && !all.isLoading && !marketplace.isLoading && !(tab === "installed" ? all.isError : marketplace.isError) ? <Text className="py-10 text-center text-muted-foreground">No extensions found.</Text> : null}
             </ScrollView>
 
             <Modal visible={showMarketplaceSettings} transparent animationType="fade" onRequestClose={() => setShowMarketplaceSettings(false)}>
