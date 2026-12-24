@@ -54,9 +54,24 @@ export default function EmbeddedServerScreen() {
         try {
             const started = await startServer({ port: DEFAULT_PORT })
             setNativeStatus(started)
-            await setServerUrl(started.url || DEFAULT_URL)
+            const url = started.url || DEFAULT_URL
+            let ready = false
+            for (let attempt = 0; attempt < 40; attempt++) {
+                try {
+                    const response = await fetch(`${url}/api/v1/status`)
+                    if (response.ok) {
+                        ready = true
+                        break
+                    }
+                } catch {
+                    // Wait for the native Go server to finish starting.
+                }
+                await new Promise(resolve => setTimeout(resolve, 500))
+            }
+            if (!ready) throw new Error("Seanime did not become reachable within 20 seconds")
+            await setServerUrl(url)
             await refresh()
-            toast.success("Embedded Seanime server started")
+            toast.success("Embedded Seanime server started and connected")
         } catch (error) {
             toast.error(error instanceof Error ? error.message : "Could not start embedded Seanime server")
             await refresh()
@@ -147,7 +162,7 @@ export default function EmbeddedServerScreen() {
                     {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running ? "Server is running" : "Start embedded server"}</Text>}
                 </TouchableOpacity>
 
-                <TouchableOpacity accessibilityRole="button" disabled={busy || !running || reachability !== "connected"} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
+                <TouchableOpacity accessibilityRole="button" disabled={busy || !running} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
                     <Text className="font-semibold text-red-400">Stop embedded server{nativeStatus?.canStopWithoutExiting ? "" : " and close Tenji"}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void refresh()} className="rounded-xl border border-border p-4 items-center">
