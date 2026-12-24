@@ -7,7 +7,7 @@ const swiftPath = path.join(moduleDir, "ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
 
 if (!swift.includes("private static func appendDiagnosticLog")) {
-  const anchor = "  private static var crashDirURL: URL {\n    dataDirURL.appendingPathComponent(\"seanime-server-offline-logger/crash\", isDirectory: true)\n  }"
+  const anchor = "  private static var crashDirURL: URL {\n    dataDirURL.appendingPathComponent(\"Tenji-Logs/crash\", isDirectory: true)\n  }"
   if (!swift.includes(anchor)) throw new Error("Could not locate native crash-log directory")
   const replacement = `${anchor}
 
@@ -73,7 +73,11 @@ insertLog("    lock.lock()\n    let shouldStartServer", '    appendDiagnosticLog
 insertLog("        MobileEnableCrashRecording(crashDirURL.path)", '        appendDiagnosticLog("background startup task entered")')
 insertLog("        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)", '        appendDiagnosticLog("Go crash recording enabled; calling MobileStartServer")')
 insertLog('        setState("running", error: nil)', '        appendDiagnosticLog("MobileStartServer returned; awaiting native failure events")')
-insertLog("  private static func handleFailure(_ reason: String) {", '  private static func handleFailure(_ reason: String) {\n    appendDiagnosticLog("native server failure: \\(reason)")')
+const failureAnchor = "  private static func handleFailure(_ reason: String) {"
+if (!swift.includes('appendDiagnosticLog("native server failure:')) {
+  if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
+  swift = swift.replace(failureAnchor, failureAnchor + '\n    appendDiagnosticLog("native server failure: \\(reason)")')
+}
 insertLog('    setState("stopping", error: nil)', '    appendDiagnosticLog("stop requested")\n    setState("stopping", error: nil)')
 insertLog('    setState("stopped", error: nil)', '    appendDiagnosticLog("server stop completed")\n    setState("stopped", error: nil)')
 
