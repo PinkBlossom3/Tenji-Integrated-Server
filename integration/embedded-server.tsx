@@ -71,13 +71,14 @@ export default function EmbeddedServerScreen() {
             setNativeStatus(started)
             const url = started.url || DEFAULT_URL
             let ready = false
-            for (let attempt = 0; attempt < 40; attempt++) {
+            const startupDeadline = Date.now() + 20000
+            while (Date.now() < startupDeadline) {
                 try {
                     await checkServerHealth(url)
                     ready = true
                     break
                 } catch {
-                    // Wait for the native Go server to finish starting or time out this attempt.
+                    // Wait for the native Go server to finish starting.
                 }
                 await new Promise(resolve => setTimeout(resolve, 500))
             }
