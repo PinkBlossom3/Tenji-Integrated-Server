@@ -18,6 +18,14 @@ write("package.json", JSON.stringify(pkg, null, 2) + "\n");
 
 const configPath = path.join(root, "app.config.ts");
 let config = fs.readFileSync(configPath, "utf8");
+// Keep the installed iOS app branded as Tenji rather than exposing the
+// upstream Seanime project name on the home screen. Preserve the Seanime URL
+// scheme so existing deep links and integrations continue to work.
+config = config.replace('name: isTV ? "Seanime Tenji" : "Seanime",', 'name: isTV ? "Tenji TV" : "Tenji",');
+if (!config.includes('name: isTV ? "Tenji TV" : "Tenji",')) {
+  throw new Error("Could not apply Tenji app display name");
+}
+fs.writeFileSync(configPath, config);
 if (!config.includes("./plugins/withSeanimeServerNative")) {
   const marker = '            "expo-router",';
   if (!config.includes(marker)) throw new Error("Could not find Expo plugin insertion point");
