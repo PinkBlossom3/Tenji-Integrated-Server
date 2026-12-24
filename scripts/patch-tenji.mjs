@@ -70,17 +70,19 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
     const serverUrl = useServerUrl()
     const setServerUrl = useSetServerUrl()
     const pathname = usePathname()
-    const [isProvisioning, setIsProvisioning] = React.useState(!serverUrl)
+    const [isProvisioning, setIsProvisioning] = React.useState(!serverUrl || serverUrl.startsWith("http://127.0.0.1:"))
 
     React.useEffect(() => {
         let cancelled = false
         async function checkServerUrl() {
-            if (serverUrl) {
+            const isEmbeddedServer = !serverUrl || serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:")
+            if (!isEmbeddedServer) {
                 setIsProvisioning(false)
-                if (pathname !== "/set-server-url" || serverUrl === "http://127.0.0.1:43211") router.replace("/(app)/(tabs)/(library)")
+                if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
                 return
             }
 
+            // Start the embedded backend on first launch and every later launch.
             setIsProvisioning(true)
             try {
                 const current = await getStatus()
@@ -108,8 +110,8 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
     return isProvisioning ? (
         <View className="flex-1 items-center justify-center bg-background gap-4">
             <ActivityIndicator size="large" />
-            <Text className="text-base text-foreground">Preparing your embedded Seanime server…</Text>
-            <Text className="text-sm text-muted-foreground">This only needs to happen on first launch.</Text>
+            <Text className="text-base text-foreground">Starting your embedded Seanime server…</Text>
+            <Text className="text-sm text-muted-foreground">Tenji will connect automatically when the server is ready.</Text>
         </View>
     ) : <>{children}</>
 }
