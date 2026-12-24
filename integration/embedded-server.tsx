@@ -73,7 +73,7 @@ export default function EmbeddedServerScreen() {
             setNativeStatus(started)
             const url = started.url || DEFAULT_URL
             let ready = false
-            const startupDeadline = Date.now() + 60000
+            const startupDeadline = Date.now() + 20000
             while (Date.now() < startupDeadline) {
                 try {
                     await checkServerHealth(url)
@@ -84,7 +84,7 @@ export default function EmbeddedServerScreen() {
                 }
                 await new Promise(resolve => setTimeout(resolve, 500))
             }
-            if (!ready) throw new Error("Seanime did not become reachable within 60 seconds")
+            if (!ready) throw new Error("Seanime did not become reachable within 20 seconds")
             await setServerUrl(url)
             await refresh()
             toast.success("Embedded Seanime server started and connected")
