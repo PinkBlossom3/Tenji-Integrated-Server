@@ -85,7 +85,7 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                     ? current
                     : await startServer({ port: 43211 })
                 if (cancelled) return
-                await setServerUrl(status.url || "http://127.0.0.1:43211")\n                if (!cancelled) router.replace("/(app)/(tabs)/(library)")
+                await setServerUrl(status.url || "http://127.0.0.1:43211")\n                if (!cancelled) {\n                    setIsProvisioning(false)\n                    router.replace("/(app)/(tabs)/(library)")\n                }
             } catch {
                 // If the native bridge is unavailable, retain the original manual URL setup.
                 if (!cancelled && pathname !== "/set-server-url") {
