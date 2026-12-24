@@ -23,24 +23,25 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
 
 const nativePluginPath = "plugins/withSeanimeServerNative.js";
 let nativePlugin = read(nativePluginPath);
+if (!nativePlugin.includes("withInfoPlist")) {
+  nativePlugin = nativePlugin.replace(
+    /const \{([^}]+)\} = require\("expo\/config-plugins"\)/,
+    (match, imports) => `const {${imports.includes("withInfoPlist") ? imports : imports.trim() + ", withInfoPlist"}} = require("expo/config-plugins")`,
+  );
+}
+if (!nativePlugin.includes("withInfoPlist")) throw new Error("Seanime Expo plugin does not expose withInfoPlist");
+const plistReturn = nativePlugin.match(/([ \\t]*)return plistConfig;?/);
+if (!plistReturn) throw new Error("Could not locate Expo Info.plist callback return");
+const plistIndent = plistReturn[1];
+const plistAdditions = [];
 if (!nativePlugin.includes("NSLocalNetworkUsageDescription")) {
-  if (!nativePlugin.includes("withInfoPlist")) {
-    nativePlugin = nativePlugin.replace(
-      'const { withAndroidManifest, withDangerousMod } = require("expo/config-plugins")',
-      'const { withAndroidManifest, withDangerousMod, withInfoPlist } = require("expo/config-plugins")',
-    );
-  }
-  const pluginEntry = "const withSeanimeServerNative = config => {";
-  if (!nativePlugin.includes(pluginEntry)) throw new Error("Could not add iOS local-network permission to Seanime Expo plugin");
-  nativePlugin = nativePlugin.replace(pluginEntry, pluginEntry + `
-    config = withInfoPlist(config, plistConfig => {
-      const plist = plistConfig.modResults;
-      plist.NSLocalNetworkUsageDescription =
-        plist.NSLocalNetworkUsageDescription ??
-        "Seanime Server accepts local connections from Seanime clients on this device.";
-      return plistConfig;
-    });
-`);
+  plistAdditions.push(`${plistIndent}plist.NSLocalNetworkUsageDescription = "Seanime Server accepts local connections from Seanime clients on this device.";`);
+}
+if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
+  plistAdditions.push(`${plistIndent}plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };`);
+}
+if (plistAdditions.length) {
+  nativePlugin = nativePlugin.replace(plistReturn[0], plistAdditions.join("\\n") + "\\n" + plistIndent + "return plistConfig;");
   write(nativePluginPath, nativePlugin);
 }
 
@@ -195,7 +196,8 @@ const finalWrapper = read(wrapperPath);
 const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
-  [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local networking permission"],
+  [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
+  [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS local network ATS allowance"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
