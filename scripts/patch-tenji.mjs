@@ -32,7 +32,7 @@ let profile = read(profilePath);
 if (!profile.includes('label="Extensions & Plugins"')) {
   const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
   if (!profile.includes(marker)) throw new Error("Could not find settings insertion point for Extensions & Plugins");
-  const entry = '                        <ProfileMenuItem\n                            icon="extension-puzzle-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
+  const entry = '                        <ProfileMenuItem\n                            icon="puzzle-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
   profile = profile.replace(marker, entry + marker);
   write(profilePath, profile);
 }
@@ -173,6 +173,7 @@ write(wrapperPath, wrapper);
 const finalProfile = read(profilePath);
 const finalLayout = read(layoutPath);
 const finalNativePlugin = read(nativePluginPath);
+const finalExtensions = read("app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx");
 const finalWrapper = read(wrapperPath);
 const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 const verification = [
@@ -181,6 +182,10 @@ const verification = [
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
+  [finalExtensions.includes('["plugin", "Plugins"]'), "Plugin marketplace category"],
+  [finalExtensions.includes("useGrantPluginPermissions"), "Plugin permission approval flow"],
+  [finalExtensions.includes("useGetMarketplaceExtensions"), "Seanime marketplace API integration"],
+  [finalExtensions.includes("useGetExtensionUserConfig"), "Extension preferences support"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
   [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
   [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
