@@ -66,7 +66,7 @@ if (!wrapper.includes('from "seanime-server"')) {
 const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
 const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(");
 if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries");
-const serverUrlWrapper = \`export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
+const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
     const serverUrl = useServerUrl()
     const setServerUrl = useSetServerUrl()
     const pathname = usePathname()
@@ -114,7 +114,7 @@ const serverUrlWrapper = \`export function ServerUrlWrapper({ children }: { chil
     ) : <>{children}</>
 }
 
-\`;
+`;
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
 write(wrapperPath, wrapper);
 \nconsole.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated.");
