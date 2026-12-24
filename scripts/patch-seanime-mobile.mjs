@@ -47,7 +47,7 @@ var serverState struct {
     )
 
     const runAnchor = "core.RunEchoServer(app, echoApp)"
-    if (!go.includes("serverState.Lock()\\n        if serverState.generation != generation")) {
+    if (!go.includes("Serialize the final startup handoff with StopServer")) {
         if (!go.includes(runAnchor)) throw new Error("Could not locate Echo server start")
         go = go.replace(
             runAnchor,
