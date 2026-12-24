@@ -198,7 +198,7 @@ export default function ExtensionsAndPluginsScreen() {
                             </TouchableOpacity>
                         </View>
                     ) : null}
-                    <TextInput value={repositoryUrl} onChangeText={setRepositoryUrl} placeholder="Repository URL (JSON)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                    <TextInput value={repositoryUrl} onChangeText={value => { setRepositoryUrl(value); setRepositoryPreview([]) }} placeholder="Repository URL (JSON)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
                     <TouchableOpacity disabled={!repositoryUrl.trim() || installRepository.isPending} onPress={() => installRepository.mutate({ repositoryUri: repositoryUrl.trim(), install: false }, { onSuccess: data => setRepositoryPreview(data?.extensions ?? []), onError: error => toast.error(error.message) })} className="rounded-xl border border-border p-3 items-center">
                         <Text className="text-foreground">{installRepository.isPending ? "Loading repository…" : "Preview repository"}</Text>
                     </TouchableOpacity>
