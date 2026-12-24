@@ -2,7 +2,7 @@ import * as React from "react"
 import { ActivityIndicator, Alert, Image, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native"
 import { useServerMutation } from "@/api/client/requests"
 import { API_ENDPOINTS } from "@/api/generated/endpoints"
-import type { Extension_Extension, Extension_InvalidExtension, ExtensionRepo_AllExtensions, ExtensionRepo_ExtensionUserConfig } from "@/api/generated/types"
+import type { Extension_Extension, Extension_InvalidExtension } from "@/api/generated/types"
 import {
     useFetchExternalExtensionData,
     useGetAllExtensions,
@@ -13,7 +13,6 @@ import {
     useInstallExternalExtensionRepository,
     useReloadExternalExtensions,
     useSaveExtensionUserConfig,
-    useSetPluginSettingsPinnedTrays,
 } from "@/api/hooks/extensions.hooks"
 import { getClientIdentity } from "@/api/client/client-identity"
 import { getStoredString, removeStoredKey, setStoredString } from "@/atoms/storage"
@@ -91,6 +90,7 @@ export default function ExtensionsAndPluginsScreen() {
     const [marketplaceUrl, setMarketplaceUrl] = React.useState(getStoredString("marketplace-url") ?? "")
     const [showMarketplaceSettings, setShowMarketplaceSettings] = React.useState(false)
     const [manifestUrl, setManifestUrl] = React.useState("")
+    const [manifestPreview, setManifestPreview] = React.useState<Extension_Extension | null>(null)
     const [repositoryUrl, setRepositoryUrl] = React.useState("")
     const [preferencesExtension, setPreferencesExtension] = React.useState<Extension_Extension | null>(null)
 
@@ -109,7 +109,6 @@ export default function ExtensionsAndPluginsScreen() {
     })
     const grant = useGrantPluginPermissions()
     const reload = useReloadExternalExtensions()
-    const pinned = useSetPluginSettingsPinnedTrays()
     const [busyId, setBusyId] = React.useState<string | null>(null)
 
     const installed = React.useMemo(() => [
@@ -170,15 +169,15 @@ export default function ExtensionsAndPluginsScreen() {
                 <View className="rounded-xl border border-border p-4 gap-3">
                     <Text className="text-sm font-semibold text-foreground">Install from manifest or repository</Text>
                     <TextInput value={manifestUrl} onChangeText={setManifestUrl} placeholder="Manifest URL (extension.json)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
-                    <TouchableOpacity disabled={!manifestUrl.trim() || !!busyId} onPress={() => void perform("manifest", async () => { await fetchManifest.mutateAsync({ manifestUri: manifestUrl.trim() }); const ext = fetchManifest.data; if (!ext) throw new Error("Manifest could not be loaded. Tap Find again after the lookup completes."); })} className="rounded-xl border border-border p-3 items-center">
+                    <TouchableOpacity disabled={!manifestUrl.trim() || !!busyId} onPress={() => { fetchManifest.mutate({ manifestUri: manifestUrl.trim() }, { onSuccess: data => setManifestPreview(data ?? null) }) }} className="rounded-xl border border-border p-3 items-center">
                         <Text className="text-foreground">Find manifest</Text>
                     </TouchableOpacity>
-                    {fetchManifest.data ? (
+                    {manifestPreview ? (
                         <View className="gap-2">
-                            <Text className="font-semibold text-foreground">{fetchManifest.data.name}</Text>
-                            <Text className="text-xs text-muted-foreground">{fetchManifest.data.description}</Text>
-                            <TouchableOpacity disabled={!!busyId || installedIds.has(fetchManifest.data.id)} onPress={() => void installByManifest(fetchManifest.data!.manifestURI)} className="rounded-xl bg-primary p-3 items-center">
-                                <Text className="font-semibold text-primary-foreground">{installedIds.has(fetchManifest.data.id) ? "Already installed" : "Install extension"}</Text>
+                            <Text className="font-semibold text-foreground">{manifestPreview.name}</Text>
+                            <Text className="text-xs text-muted-foreground">{manifestPreview.description}</Text>
+                            <TouchableOpacity disabled={!!busyId || installedIds.has(manifestPreview.id)} onPress={() => void installByManifest(manifestPreview.manifestURI)} className="rounded-xl bg-primary p-3 items-center">
+                                <Text className="font-semibold text-primary-foreground">{installedIds.has(manifestPreview.id) ? "Already installed" : "Install extension"}</Text>
                             </TouchableOpacity>
                         </View>
                     ) : null}
