@@ -12,7 +12,7 @@ Integration workspace for embedding the Seanime Go backend directly into Tenji, 
 - Adds **Settings → App → Embedded Server**, with native process state, keep-alive state, data directory, HTTP reachability check, start, stop, and refresh controls.
 - Adds **Settings → Extensions & Plugins**, using Seanime's real extension APIs and marketplace: browse and filter plugins/providers by type and language, install from marketplace or manifest, import repositories, enable/disable, uninstall, update safe extensions, approve plugin permissions, and edit extension preferences.
 - Keeps the server-side plugin runtime and marketplace API in the embedded Seanime backend; the Tenji screen does not replace or emulate that runtime.
-- Native Tenji can manage, install, configure, and authorize plugins. Plugin features that specifically inject custom UI into Seanime's web client still need a native Tenji equivalent; the web client plugin UI is not automatically rendered inside Tenji.
+- Native Tenji can manage, install, configure, and authorize plugins. For plugins that provide custom trays or panels in Seanime's web client, the Extensions & Plugins screen also provides an **Open Seanime web interface** shortcut to the embedded server in the device browser; those custom web panels are not rendered inside Tenji's native screens.
 - Preserves Tenji's existing player, manga reader, downloads, library, and offline features by keeping the original Tenji client and connecting it to the embedded backend.
 
 ## Build an unsigned iOS IPA
