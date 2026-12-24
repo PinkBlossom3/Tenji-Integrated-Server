@@ -1,59 +1,123 @@
 import * as React from "react"
 import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { router } from "expo-router"
 import { getStatus, startServer, type SeanimeServerStatus } from "seanime-server"
-import { useSetServerStatus, useSetServerUrl } from "@/atoms/server.atoms"
+import { useServerUrl, useSetServerUrl } from "@/atoms/server.atoms"
+import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
 import { toast } from "@/lib/utils/toast"
 
-const LOCAL_URL = "http://127.0.0.1:43211"
+const DEFAULT_PORT = 43211
+const DEFAULT_URL = `http://127.0.0.1:${DEFAULT_PORT}`
+
+type Reachability = "checking" | "connected" | "disconnected"
 
 export default function EmbeddedServerScreen() {
-    const [status, setStatus] = React.useState<SeanimeServerStatus | null>(null)
-    const [busy, setBusy] = React.useState(false)
+    const configuredUrl = useServerUrl()
     const setServerUrl = useSetServerUrl()
-    const setServerStatus = useSetServerStatus()
+    const [nativeStatus, setNativeStatus] = React.useState<SeanimeServerStatus | null>(null)
+    const [reachability, setReachability] = React.useState<Reachability>("checking")
+    const [reachabilityError, setReachabilityError] = React.useState<string | null>(null)
+    const [busy, setBusy] = React.useState(false)
 
     const refresh = React.useCallback(async () => {
-        try { setStatus(await getStatus()) }
-        catch (error) { toast.error(error instanceof Error ? error.message : "Could not read server status") }
-    }, [])
+        try {
+            const status = await getStatus()
+            setNativeStatus(status)
+            const url = status.url || DEFAULT_URL
+            try {
+                const response = await fetch(`${url}/api/v1/status`)
+                if (!response.ok) throw new Error(`HTTP ${response.status}`)
+                setReachability("connected")
+                setReachabilityError(null)
+                if (configuredUrl !== url) await setServerUrl(url)
+            } catch (error) {
+                setReachability("disconnected")
+                setReachabilityError(error instanceof Error ? error.message : "No response from local server")
+            }
+        } catch (error) {
+            setNativeStatus(null)
+            setReachability("disconnected")
+            setReachabilityError(error instanceof Error ? error.message : "Native server module unavailable")
+        }
+    }, [configuredUrl, setServerUrl])
 
-    React.useEffect(() => { void refresh() }, [refresh])
+    React.useEffect(() => {
+        void refresh()
+        const timer = setInterval(() => { void refresh() }, 5000)
+        return () => clearInterval(timer)
+    }, [refresh])
 
     const start = React.useCallback(async () => {
         setBusy(true)
         try {
-            const next = await startServer({ port: 43211 })
-            setStatus(next)
-            await setServerStatus(null)
-            await setServerUrl(LOCAL_URL)
-            toast.success("Embedded Seanime server started")
-            router.replace("/(app)/(tabs)/(library)" as never)
-        } catch (error) {
-            toast.error(error instanceof Error ? error.message : "Could not start embedded server")
+            const started = await startServer({ port: DEFAULT_PORT })
+            setNativeStatus(started)
+            await setServerUrl(started.url || DEFAULT_URL)
             await refresh()
-        } finally { setBusy(false) }
-    }, [refresh, setServerStatus, setServerUrl])
+            toast.success("Embedded Seanime server started")
+        } catch (error) {
+            toast.error(error instanceof Error ? error.message : "Could not start embedded Seanime server")
+            await refresh()
+        } finally {
+            setBusy(false)
+        }
+    }, [refresh, setServerUrl])
+
+    const running = nativeStatus?.isRunning === true
+    const connected = reachability === "connected"
 
     return (
         <SafeAreaView className="flex-1 bg-background">
-            <ScrollView contentContainerStyle={{ padding: 20, gap: 16 }}>
-                <Text className="text-2xl font-bold text-foreground">Embedded Seanime Server</Text>
-                <Text className="text-sm text-muted-foreground">Run the Seanime backend inside Tenji. Your library, downloads, and server data are stored in this app's local documents folder.</Text>
-                <View className="rounded-xl border border-border p-4 gap-2">
-                    <Text className="text-base font-semibold text-foreground">Server status</Text>
-                    <Text className="text-sm text-muted-foreground">State: {status?.state ?? "Checking…"}</Text>
-                    <Text className="text-sm text-muted-foreground">Address: {LOCAL_URL}</Text>
-                    {status?.lastError ? <Text className="text-sm text-destructive">{status.lastError}</Text> : null}
-                    <TouchableOpacity accessibilityRole="button" disabled={busy || status?.isRunning} onPress={() => void start()} className="mt-3 rounded-lg bg-primary p-3 items-center">
-                        {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{status?.isRunning ? "Server is running" : "Start embedded server"}</Text>}
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => void refresh()} className="rounded-lg border border-border p-3 items-center">
-                        <Text className="text-foreground">Refresh status</Text>
-                    </TouchableOpacity>
+            <ProfileSubpageHeader title="Embedded Server" detail="Manage and verify the server running inside Tenji" />
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }}>
+                <View className="rounded-xl border border-border p-4 gap-3">
+                    <Text className="text-base font-semibold text-foreground">Server process</Text>
+                    <View className="flex-row items-center justify-between">
+                        <Text className="text-sm text-muted-foreground">Runtime status</Text>
+                        <Text className={running ? "text-sm font-semibold text-green-400" : "text-sm font-semibold text-amber-400"}>
+                            {nativeStatus?.state ?? "Unavailable"}
+                        </Text>
+                    </View>
+                    <View className="flex-row items-center justify-between">
+                        <Text className="text-sm text-muted-foreground">Keep-alive</Text>
+                        <Text className="text-sm text-foreground">{nativeStatus?.keepAliveActive ? "Active" : "Inactive"}</Text>
+                    </View>
+                    <View className="flex-row items-center justify-between">
+                        <Text className="text-sm text-muted-foreground">Port</Text>
+                        <Text className="text-sm text-foreground">{nativeStatus?.port ?? DEFAULT_PORT}</Text>
+                    </View>
+                    <View className="flex-row items-center justify-between">
+                        <Text className="text-sm text-muted-foreground">Data directory</Text>
+                        <Text numberOfLines={2} className="max-w-[65%] text-right text-xs text-muted-foreground">{nativeStatus?.dataDir ?? "Not available"}</Text>
+                    </View>
+                    {nativeStatus?.lastError ? <Text className="text-sm text-red-400">{nativeStatus.lastError}</Text> : null}
                 </View>
-                <Text className="text-xs text-muted-foreground">iOS may suspend background apps. The native bridge uses a background-audio keep-alive, but iOS can still terminate apps under system pressure.</Text>
+
+                <View className="rounded-xl border border-border p-4 gap-3">
+                    <Text className="text-base font-semibold text-foreground">Tenji connection</Text>
+                    <View className="flex-row items-center justify-between">
+                        <Text className="text-sm text-muted-foreground">HTTP health check</Text>
+                        <Text className={connected ? "text-sm font-semibold text-green-400" : "text-sm font-semibold text-red-400"}>
+                            {reachability === "checking" ? "Checking…" : connected ? "Connected" : "Not connected"}
+                        </Text>
+                    </View>
+                    <Text className="text-xs text-muted-foreground">Local address: {nativeStatus?.url || DEFAULT_URL}</Text>
+                    <Text className="text-xs text-muted-foreground">Tenji is configured to use: {configuredUrl || "No server URL configured"}</Text>
+                    {reachabilityError ? <Text className="text-xs text-red-400">Check failed: {reachabilityError}</Text> : null}
+                    <Text className="text-xs text-muted-foreground">
+                        Connected means the embedded backend answered its actual /api/v1/status endpoint, not merely that the native process reported itself as running.
+                    </Text>
+                </View>
+
+                <TouchableOpacity accessibilityRole="button" disabled={busy || running} onPress={() => void start()} className="rounded-xl bg-primary p-4 items-center">
+                    {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running ? "Server is running" : "Start embedded server"}</Text>}
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void refresh()} className="rounded-xl border border-border p-4 items-center">
+                    <Text className="font-semibold text-foreground">Refresh status now</Text>
+                </TouchableOpacity>
+                <Text className="text-xs text-muted-foreground">
+                    iOS does not support stopping this embedded server independently in the current native bridge. Closing Tenji or iOS suspending the app may stop server availability.
+                </Text>
             </ScrollView>
         </SafeAreaView>
     )
