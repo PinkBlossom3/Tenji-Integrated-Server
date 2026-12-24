@@ -24,7 +24,7 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
 const nativePluginPath = "plugins/withSeanimeServerNative.js";
 let nativePlugin = read(nativePluginPath);
 if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
-  const plistAnchor = '        return plistConfig;';
+  const plistAnchor = '        return plistConfig';
   if (!nativePlugin.includes(plistAnchor)) throw new Error("Could not patch iOS local networking permissions");
   nativePlugin = nativePlugin.replace(
     plistAnchor,
