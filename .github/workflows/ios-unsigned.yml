@@ -1,4 +1,4 @@
-name: Build unsigned iOS IPA
+name: Build unsigned iOS IPA (embedded Seanime)
 
 on:
   workflow_dispatch:
