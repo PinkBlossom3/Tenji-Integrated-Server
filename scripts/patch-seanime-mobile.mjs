@@ -151,7 +151,14 @@ const listenerStartAnchor = `        MobileEnableCrashRecording(crashDirURL.path
 const listenerStartReplacement = `        startFailureListenerIfNeeded()
         MobileEnableCrashRecording(crashDirURL.path)
         MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)
-        setState("running", error: nil)`
+        // Startup may fail or the user may press Stop before this async block
+        // returns. Never overwrite the newer error/stopped state with running.
+        lock.lock()
+        if state == "starting" && serverStarted {
+          state = "running"
+          lastError = nil
+        }
+        lock.unlock()`
 if (!swift.includes("startFailureListenerIfNeeded()")) {
     if (!swift.includes(listenerStartAnchor)) throw new Error("Could not locate Swift failure listener startup")
     swift = swift.replace(listenerStartAnchor, listenerStartReplacement)
