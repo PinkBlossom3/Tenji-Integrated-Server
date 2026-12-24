@@ -106,7 +106,7 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                 if (cancelled) return
                 const localUrl = status.url || "http://127.0.0.1:43211"
                 let ready = false
-                const startupDeadline = Date.now() + 60000
+                const startupDeadline = Date.now() + 20000
                 while (!cancelled && Date.now() < startupDeadline) {
                     const controller = new AbortController()
                     const timeout = setTimeout(() => controller.abort(), 1500)
