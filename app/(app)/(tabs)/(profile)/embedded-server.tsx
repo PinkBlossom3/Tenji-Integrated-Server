@@ -65,6 +65,34 @@ export default function EmbeddedServerScreen() {
         }
     }, [refresh, setServerUrl])
 
+    const stop = React.useCallback(() => {
+        Alert.alert(
+            "Stop embedded server?",
+            "This stops the Seanime backend inside Tenji. Your server data and downloads remain stored on this device.",
+            [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Stop server",
+                    style: "destructive",
+                    onPress: async () => {
+                        setBusy(true)
+                        try {
+                            const stopped = await stopServer()
+                            setNativeStatus(stopped)
+                            await refresh()
+                            toast.success("Embedded Seanime server stopped")
+                        } catch (error) {
+                            toast.error(error instanceof Error ? error.message : "Could not stop embedded Seanime server")
+                            await refresh()
+                        } finally {
+                            setBusy(false)
+                        }
+                    },
+                },
+            ],
+        )
+    }, [refresh])
+
     const running = nativeStatus?.isRunning === true
     const connected = reachability === "connected"
 
