@@ -1,0 +1,117 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ios-unsigned.yml"
+      - "scripts/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - name: Checkout integration repository
+        uses: actions/checkout@v4
+
+      - name: Checkout Tenji
+        uses: actions/checkout@v4
+        with:
+          repository: 5rahim/seanime-tenji
+          path: work/tenji
+
+      - name: Checkout Seanime server mobile bridge
+        uses: actions/checkout@v4
+        with:
+          repository: 5rahim/seanime-server-mobile
+          path: work/server-mobile
+
+      - name: Checkout Seanime backend
+        uses: actions/checkout@v4
+        with:
+          repository: 5rahim/seanime
+          path: work/seanime
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.x"
+          cache-dependency-path: work/seanime/go.sum
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: work/tenji/package-lock.json
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+          gomobile init
+
+      - name: Build Seanime web assets
+        working-directory: work/seanime/seanime-web
+        run: |
+          npm ci
+          npm run build
+          rm -rf ../web
+          cp -R out ../web
+          mkdir -p ../mobile/web
+          rm -rf ../mobile/web/*
+          cp -R ../web/. ../mobile/web/
+
+      - name: Build native SeanimeCore framework
+        working-directory: work/seanime
+        run: |
+          gomobile bind -ldflags "-s -w -checklinkname=0" -target=ios -o "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework" ./mobile
+
+      - name: Inject native server module into Tenji
+        run: |
+          set -euo pipefail
+          mkdir -p work/tenji/modules
+          cp -R work/server-mobile/modules/seanime-server work/tenji/modules/seanime-server
+          mkdir -p work/tenji/native-artifacts/ios
+          cp -R work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework work/tenji/native-artifacts/ios/
+          cp work/server-mobile/plugins/withSeanimeServerNative.js work/tenji/plugins/withSeanimeServerNative.js
+          node scripts/patch-tenji.mjs work/tenji
+
+      - name: Install Tenji dependencies and generate iOS project
+        working-directory: work/tenji
+        run: |
+          npm install
+          npx expo prebuild --platform ios --clean
+
+      - name: Install CocoaPods
+        working-directory: work/tenji/ios
+        run: pod install
+
+      - name: Build unsigned app
+        working-directory: work/tenji/ios
+        run: |
+          SCHEME="$(xcodebuild -list -json | ruby -rjson -e 'puts JSON.parse(STDIN.read)["project"]["schemes"].first')"
+          xcodebuild -workspace *.xcworkspace -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$GITHUB_WORKSPACE/Tenji.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$(find Tenji.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -print -quit)"
+          test -n "$APP"
+          mkdir -p ipa/Payload
+          cp -R "$APP" ipa/Payload/
+          (cd ipa && zip -qry "$GITHUB_WORKSPACE/Tenji-unsigned.ipa" Payload)
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tenji-unsigned-IPA
+          path: Tenji-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
