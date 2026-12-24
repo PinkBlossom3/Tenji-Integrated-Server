@@ -149,6 +149,7 @@ jobs:
         run: |
           npm install
           node ../../scripts/patch-expo-modules-jsi.mjs .
+          node -e 'const fs=require("fs"); const p=require("./node_modules/react-native/package.json"); if(p.version!=="0.88.1-0") throw new Error("Expected react-native-tvos 0.88.1-0, got "+p.version); const h="node_modules/react-native/React/Base/RCTStatusBarAppearance.mm"; if(!fs.existsSync(h)) throw new Error("React Native package is missing RCTStatusBarAppearance implementation"); console.log("React Native ABI check passed:",p.version);'
           npx expo prebuild --platform ios --clean
 
       - name: Install CocoaPods
@@ -160,6 +161,18 @@ jobs:
         run: |
           SCHEME="$(xcodebuild -list -json | ruby -rjson -e 'puts JSON.parse(STDIN.read)["project"]["schemes"].first')"
           xcodebuild -workspace *.xcworkspace -scheme "$SCHEME" -configuration Release -sdk iphoneos -archivePath "$GITHUB_WORKSPACE/Tenji.xcarchive" archive CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM=""
+
+      - name: Verify React Native / Expo runtime symbols
+        run: |
+          set -euo pipefail
+          APP="$(find Tenji.xcarchive/Products/Applications -maxdepth 1 -name '*.app' -print -quit)"
+          REACT="$APP/Frameworks/React.framework/React"
+          EXPO="$APP/Frameworks/ExpoModulesCore.framework/ExpoModulesCore"
+          test -f "$REACT"
+          test -f "$EXPO"
+          nm -gU "$REACT" | grep -Fq '_OBJC_CLASS_$_RCTStatusBarAppearance'
+          nm -u "$EXPO" | grep -Fq '_OBJC_CLASS_$_RCTStatusBarAppearance'
+          echo "ExpoModulesCore status-bar class dependency is exported by the bundled React framework."
 
       - name: Package unsigned IPA
         run: |
