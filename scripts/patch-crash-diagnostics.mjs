@@ -9,7 +9,7 @@ let swift = fs.readFileSync(swiftPath, "utf8")
 if (!swift.includes("private static func appendDiagnosticLog")) {
   const anchor = "  private static var crashDirURL: URL {\n    dataDirURL.appendingPathComponent(\"seanime-server-offline-logger/crash\", isDirectory: true)\n  }"
   if (!swift.includes(anchor)) throw new Error("Could not locate native crash-log directory")
-  const replacement = `${anchor}
+  const replacement = `${anchor.replace("seanime-server-offline-logger/crash", "Tenji-Logs/crash")}
 
   // Documents/Tenji-Logs is exposed through the iOS Files app by the
   // accompanying Info.plist file-sharing settings. Keep logs independent of
@@ -78,8 +78,8 @@ if (!swift.includes('appendDiagnosticLog("native server failure:')) {
   if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
   swift = swift.replace(failureAnchor, failureAnchor + '\n    appendDiagnosticLog("native server failure: \\(reason)")')
 }
-insertLog('    setState("stopping", error: nil)', '    appendDiagnosticLog("stop requested")\n    setState("stopping", error: nil)')
-insertLog('    setState("stopped", error: nil)', '    appendDiagnosticLog("server stop completed")\n    setState("stopped", error: nil)')
+insertLog('    setState("stopping", error: nil)', '    appendDiagnosticLog("stop requested")')
+insertLog('    setState("stopped", error: nil)', '    appendDiagnosticLog("server stop completed")')
 
 if (!swift.includes('AsyncFunction("readDiagnosticsLog")')) {
   const apiAnchor = '    AsyncFunction("getStatus") { () -> [String: Any] in\n      SeanimeServerRuntime.status()\n    }'
