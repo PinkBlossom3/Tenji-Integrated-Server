@@ -46,7 +46,7 @@ let wrapper = read(wrapperPath);
 if (!wrapper.includes('from "seanime-server"')) {
   wrapper = wrapper.replace(
     'import { ApiLoaders } from "@/api/components/api-loaders"',
-    'import { startServer, getStatus } from "seanime-server"\\nimport { ApiLoaders } from "@/api/components/api-loaders"'
+    'import { startServer, getStatus } from "seanime-server"\nimport { ApiLoaders } from "@/api/components/api-loaders"'
   );
 }
 const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
