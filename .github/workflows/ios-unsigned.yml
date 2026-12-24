@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 90
     steps:
       - name: Cancel older queued iOS builds
@@ -64,11 +64,12 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Select Xcode 26.6 (Swift 6.2)
+      - name: Select Xcode 26.3 (Swift 6.2)
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_26.3.app/Contents/Developer
           xcodebuild -version
-          swift --version
+          swift --version | tee /tmp/swift-version.txt
+          grep -q 'Swift version 6.2' /tmp/swift-version.txt
 
       - name: Validate integration patch scripts
         run: |
