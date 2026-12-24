@@ -7,7 +7,7 @@ Integration workspace for embedding the Seanime Go backend directly into Tenji, 
 - Builds the Seanime Go backend as an iOS framework with gomobile.
 - Embeds the backend web UI into the Go mobile package.
 - Injects the existing Seanime native Expo module into Tenji.
-- Starts the embedded server automatically on first launch when Tenji has no server URL configured.
+- Starts the embedded server automatically on first launch and restarts it on later launches whenever Tenji is configured to use its local server.
 - Connects Tenji to the local server at `http://127.0.0.1:43211`.
 - Adds **Settings → App → Embedded Server**, with native process state, keep-alive state, data directory, HTTP reachability check, start, stop, and refresh controls.
 - Preserves Tenji's existing player, manga reader, downloads, library, and offline features by keeping the original Tenji client and connecting it to the embedded backend.
