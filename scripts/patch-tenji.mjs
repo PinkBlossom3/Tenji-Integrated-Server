@@ -28,7 +28,7 @@ if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
   if (!nativePlugin.includes(plistAnchor)) throw new Error("Could not patch iOS local networking permissions");
   nativePlugin = nativePlugin.replace(
     plistAnchor,
-    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };\\n' + plistAnchor
+    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };\n' + plistAnchor
   );
   write(nativePluginPath, nativePlugin);
 }
