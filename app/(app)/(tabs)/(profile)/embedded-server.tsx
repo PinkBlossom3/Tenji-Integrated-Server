@@ -1,7 +1,7 @@
 import * as React from "react"
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native"
+import { ActivityIndicator, Alert, ScrollView, Text, TouchableOpacity, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context"
-import { getStatus, startServer, type SeanimeServerStatus } from "seanime-server"
+import { getStatus, startServer, stopServer, type SeanimeServerStatus } from "seanime-server"
 import { useServerUrl, useSetServerUrl } from "@/atoms/server.atoms"
 import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
 import { toast } from "@/lib/utils/toast"
@@ -111,6 +111,10 @@ export default function EmbeddedServerScreen() {
 
                 <TouchableOpacity accessibilityRole="button" disabled={busy || running} onPress={() => void start()} className="rounded-xl bg-primary p-4 items-center">
                     {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running ? "Server is running" : "Start embedded server"}</Text>}
+                </TouchableOpacity>
+
+                <TouchableOpacity accessibilityRole="button" disabled={busy || !running} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
+                    <Text className="font-semibold text-red-400">Stop embedded server{nativeStatus?.canStopWithoutExiting ? "" : " and close Tenji"}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void refresh()} className="rounded-xl border border-border p-4 items-center">
                     <Text className="font-semibold text-foreground">Refresh status now</Text>
