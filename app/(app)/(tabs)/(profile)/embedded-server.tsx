@@ -119,7 +119,7 @@ export default function EmbeddedServerScreen() {
                     {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running ? "Server is running" : "Start embedded server"}</Text>}
                 </TouchableOpacity>
 
-                <TouchableOpacity accessibilityRole="button" disabled={busy || !running} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
+                <TouchableOpacity accessibilityRole="button" disabled={busy || !running || reachability !== "connected"} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
                     <Text className="font-semibold text-red-400">Stop embedded server{nativeStatus?.canStopWithoutExiting ? "" : " and close Tenji"}</Text>
                 </TouchableOpacity>
                 <TouchableOpacity accessibilityRole="button" disabled={busy} onPress={() => void refresh()} className="rounded-xl border border-border p-4 items-center">
