@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/ios-unsigned.yml"
-      - "scripts/**"
+      - "scripts/**"\n      - "integration/**"\n      - "app/**"
 
 permissions:
   contents: read
