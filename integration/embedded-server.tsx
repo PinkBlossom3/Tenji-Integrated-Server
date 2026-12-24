@@ -18,6 +18,8 @@ async function checkServerHealth(url: string): Promise<void> {
     try {
         const response = await fetch(url + "/api/v1/status", { signal: controller.signal })
         if (!response.ok) throw new Error("HTTP " + response.status)
+        const status = await response.json() as { serverReady?: boolean }
+        if (status.serverReady !== true) throw new Error("Seanime is still initializing")
     } finally {
         clearTimeout(timeout)
     }
