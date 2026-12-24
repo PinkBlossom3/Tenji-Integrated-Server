@@ -23,14 +23,8 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
 
 const nativePluginPath = "plugins/withSeanimeServerNative.js";
 let nativePlugin = read(nativePluginPath);
-if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
-  const plistAnchor = '        return plistConfig';
-  if (!nativePlugin.includes(plistAnchor)) throw new Error("Could not patch iOS local networking permissions");
-  nativePlugin = nativePlugin.replace(
-    plistAnchor,
-    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };\n' + plistAnchor
-  );
-  write(nativePluginPath, nativePlugin);
+if (!nativePlugin.includes("NSLocalNetworkUsageDescription")) {
+  throw new Error("Seanime Expo plugin is missing its iOS local-network usage description");
 }
 
 const profilePath = "app/(app)/(tabs)/(profile)/index.tsx";
@@ -173,11 +167,11 @@ const finalWrapper = read(wrapperPath);
 const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
-  [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS local networking permission"],
+  [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local networking permission"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
   [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
-  [finalWrapper.includes("serverStatus.serverReady === true"), "Backend initialization readiness check"],
+  [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
   [finalWrapper.includes("Retry server startup"), "First-launch retry screen"],
   [finalWrapper.includes("setShowExternalSetup(true)"), "External server setup fallback"],
 ];
