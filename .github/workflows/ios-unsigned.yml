@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 # Pushes during a build replace the pending run instead of filling the macOS queue.
 concurrency:
@@ -20,6 +21,17 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 90
     steps:
+      - name: Cancel older queued iOS builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run_id in $(gh run list --workflow ios-unsigned.yml --branch main --limit 100 --json databaseId,status,headBranch --jq '.[] | select(.headBranch == "main" and (.status == "queued" or .status == "in_progress")) | .databaseId'); do
+            if [ "$run_id" != "$GITHUB_RUN_ID" ]; then
+              gh run cancel "$run_id" || true
+            fi
+          done
+
       - name: Checkout integration repository
         uses: actions/checkout@v4
 
