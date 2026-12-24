@@ -221,6 +221,17 @@ export default function ExtensionsAndPluginsScreen() {
                                 )}
                             </View>
                             {!!ext.description && <Text className="text-sm text-muted-foreground">{ext.description}</Text>}
+                            {isPlugin && ext.plugin?.permissions?.allow ? (
+                                <View className="rounded-xl border border-border bg-background p-3 gap-1">
+                                    <Text className="text-xs font-semibold text-foreground">Plugin permissions requested</Text>
+                                    {!!ext.plugin.permissions.allow.networkAccess?.allowedDomains?.length ? <Text className="text-xs text-muted-foreground">Network: {ext.plugin.permissions.allow.networkAccess.allowedDomains.join(", ")}</Text> : null}
+                                    {!!ext.plugin.permissions.allow.readPaths?.length ? <Text className="text-xs text-muted-foreground">Read files: {ext.plugin.permissions.allow.readPaths.join(", ")}</Text> : null}
+                                    {!!ext.plugin.permissions.allow.writePaths?.length ? <Text className="text-xs text-muted-foreground">Write files: {ext.plugin.permissions.allow.writePaths.join(", ")}</Text> : null}
+                                    {!!ext.plugin.permissions.allow.commandScopes?.length ? <Text className="text-xs text-muted-foreground">Command access: {JSON.stringify(ext.plugin.permissions.allow.commandScopes)}</Text> : null}
+                                    {!!ext.plugin.permissions.allow.unsafeFlags?.length ? <Text className="text-xs text-amber-300">Unsafe capabilities: {JSON.stringify(ext.plugin.permissions.allow.unsafeFlags)}</Text> : null}
+                                    {!!ext.plugin.permissions.allow.networkAccess?.reasoning ? <Text className="text-xs text-muted-foreground">{ext.plugin.permissions.allow.networkAccess.reasoning}</Text> : null}
+                                </View>
+                            ) : null}
                             {invalid ? <View className="rounded-xl bg-amber-500/10 p-3 gap-2"><Text className="text-sm text-amber-300">{invalid.pluginPermissionDescription || invalid.reason || invalid.code}</Text>{permissionMissing ? <TouchableOpacity onPress={() => grantPermissions(ext)} className="rounded-lg bg-amber-500/20 p-3 items-center"><Text className="font-semibold text-amber-200">Review and grant permissions</Text></TouchableOpacity> : null}</View> : null}
                             {tab === "installed" && ext.manifestURI !== "builtin" ? (
                                 <View className="flex-row flex-wrap gap-2">
