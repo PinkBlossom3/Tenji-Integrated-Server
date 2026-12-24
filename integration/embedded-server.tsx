@@ -12,6 +12,17 @@ const DEFAULT_URL = `http://127.0.0.1:${DEFAULT_PORT}`
 
 type Reachability = "checking" | "connected" | "disconnected"
 
+async function checkServerHealth(url: string): Promise<void> {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 4000)
+    try {
+        const response = await fetch(url + "/api/v1/status", { signal: controller.signal })
+        if (!response.ok) throw new Error("HTTP " + response.status)
+    } finally {
+        clearTimeout(timeout)
+    }
+}
+
 export default function EmbeddedServerScreen() {
     const configuredUrl = useServerUrl()
     const tenjiConnectionState = useServerConnectionState()
@@ -20,15 +31,17 @@ export default function EmbeddedServerScreen() {
     const [reachability, setReachability] = React.useState<Reachability>("checking")
     const [reachabilityError, setReachabilityError] = React.useState<string | null>(null)
     const [busy, setBusy] = React.useState(false)
+    const refreshInFlight = React.useRef(false)
 
     const refresh = React.useCallback(async () => {
+        if (refreshInFlight.current) return
+        refreshInFlight.current = true
         try {
             const status = await getStatus()
             setNativeStatus(status)
             const url = status.url || DEFAULT_URL
             try {
-                const response = await fetch(`${url}/api/v1/status`)
-                if (!response.ok) throw new Error(`HTTP ${response.status}`)
+                await checkServerHealth(url)
                 setReachability("connected")
                 setReachabilityError(null)
                 if (configuredUrl !== url) await setServerUrl(url)
@@ -40,6 +53,8 @@ export default function EmbeddedServerScreen() {
             setNativeStatus(null)
             setReachability("disconnected")
             setReachabilityError(error instanceof Error ? error.message : "Native server module unavailable")
+        } finally {
+            refreshInFlight.current = false
         }
     }, [configuredUrl, setServerUrl])
 
@@ -58,13 +73,11 @@ export default function EmbeddedServerScreen() {
             let ready = false
             for (let attempt = 0; attempt < 40; attempt++) {
                 try {
-                    const response = await fetch(`${url}/api/v1/status`)
-                    if (response.ok) {
-                        ready = true
-                        break
-                    }
+                    await checkServerHealth(url)
+                    ready = true
+                    break
                 } catch {
-                    // Wait for the native Go server to finish starting.
+                    // Wait for the native Go server to finish starting or time out this attempt.
                 }
                 await new Promise(resolve => setTimeout(resolve, 500))
             }
