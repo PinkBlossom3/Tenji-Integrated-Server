@@ -284,6 +284,7 @@ export default function ExtensionsAndPluginsScreen() {
                             {isPlugin && ext.plugin?.permissions?.allow ? (
                                 <View className="rounded-xl border border-border bg-background p-3 gap-1">
                                     <Text className="text-xs font-semibold text-foreground">Plugin permissions requested</Text>
+                                    {!!ext.plugin.permissions.scopes?.length ? <Text className="text-xs text-muted-foreground">Scopes: {ext.plugin.permissions.scopes.join(", ")}</Text> : null}
                                     {!!ext.plugin.permissions.allow.networkAccess?.allowedDomains?.length ? <Text className="text-xs text-muted-foreground">Network: {ext.plugin.permissions.allow.networkAccess.allowedDomains.join(", ")}</Text> : null}
                                     {!!ext.plugin.permissions.allow.readPaths?.length ? <Text className="text-xs text-muted-foreground">Read files: {ext.plugin.permissions.allow.readPaths.join(", ")}</Text> : null}
                                     {!!ext.plugin.permissions.allow.writePaths?.length ? <Text className="text-xs text-muted-foreground">Write files: {ext.plugin.permissions.allow.writePaths.join(", ")}</Text> : null}
