@@ -91,6 +91,25 @@ func StopServer() {
 
 const swiftPath = path.join(mobileRepo, "modules/seanime-server/ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
+const listenerStateAnchor = "  private static var serverStarted = false"
+if (!swift.includes("failureListenerStarted")) {
+    if (!swift.includes(listenerStateAnchor)) throw new Error("Could not locate Swift server state")
+    swift = swift.replace(listenerStateAnchor, listenerStateAnchor + "\\n  private static var failureListenerStarted = false")
+}
+const listenerStartAnchor = `        MobileEnableCrashRecording(crashDirURL.path)
+        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)
+        setState("running", error: nil)
+        Thread.detachNewThread {
+          handleFailure(MobileWaitForFailure())
+        }`
+const listenerStartReplacement = `        startFailureListenerIfNeeded()
+        MobileEnableCrashRecording(crashDirURL.path)
+        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)
+        setState("running", error: nil)`
+if (!swift.includes("startFailureListenerIfNeeded()")) {
+    if (!swift.includes(listenerStartAnchor)) throw new Error("Could not locate Swift failure listener startup")
+    swift = swift.replace(listenerStartAnchor, listenerStartReplacement)
+}
 const failureAnchor = '  private static func handleFailure(_ reason: String) {'
 const stoppedHandler = `  private static func handleFailure(_ reason: String) {
     if reason == "server stopped" {
@@ -106,6 +125,29 @@ const stoppedHandler = `  private static func handleFailure(_ reason: String) {
       setState("stopped", error: nil)
       return
     }`
+if (!swift.includes("startFailureListenerIfNeeded() {")) {
+    const listenerHelper = `  private static func startFailureListenerIfNeeded() {
+    lock.lock()
+    let shouldStart = !failureListenerStarted
+    if shouldStart {
+      failureListenerStarted = true
+    }
+    lock.unlock()
+
+    guard shouldStart else { return }
+    Thread.detachNewThread {
+      // One process-lifetime listener handles failures across stop/restart
+      // cycles; spawning one blocking thread per start would leak threads.
+      while true {
+        handleFailure(MobileWaitForFailure())
+      }
+    }
+  }
+
+  private static func handleFailure(_ reason: String) {`
+    if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
+    swift = swift.replace(failureAnchor, listenerHelper)
+}
 if (!swift.includes('if reason == "server stopped"')) {
     if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
     swift = swift.replace(failureAnchor, stoppedHandler)
@@ -146,7 +188,7 @@ if (swift.includes(oldStop)) {
     throw new Error("Could not safely replace the original iOS stop implementation")
 }
 swift = swift.replace('"canStopWithoutExiting": false', '"canStopWithoutExiting": true')
-for (const required of ["MobileStopServer()", '"canStopWithoutExiting": true', 'if reason == "server stopped"']) {
+for (const required of ["MobileStopServer()", '"canStopWithoutExiting": true', 'if reason == "server stopped"', "startFailureListenerIfNeeded()", "while true"]) {
     if (!swift.includes(required)) throw new Error("Swift shutdown patch is incomplete: " + required)
 }
 fs.writeFileSync(swiftPath, swift)
