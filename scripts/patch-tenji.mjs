@@ -104,8 +104,8 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                     try {
                         const response = await fetch(localUrl + "/api/v1/status", { signal: controller.signal })
                         if (response.ok) {
-                            const serverStatus = await response.json() as { serverReady?: boolean }
-                            if (serverStatus.serverReady === true) {
+                            const payload = await response.json() as { data?: { serverReady?: boolean } }
+                            if (payload.data?.serverReady === true) {
                                 ready = true
                                 break
                             }
