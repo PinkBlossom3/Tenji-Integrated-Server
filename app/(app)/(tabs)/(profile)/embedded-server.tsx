@@ -126,7 +126,7 @@ export default function EmbeddedServerScreen() {
                     <Text className="font-semibold text-foreground">Refresh status now</Text>
                 </TouchableOpacity>
                 <Text className="text-xs text-muted-foreground">
-                    iOS does not support stopping this embedded server independently in the current native bridge. Closing Tenji or iOS suspending the app may stop server availability.
+                    The embedded server can be stopped without closing Tenji. iOS may still suspend or terminate background apps, which can interrupt server availability.
                 </Text>
             </ScrollView>
         </SafeAreaView>
