@@ -11,23 +11,33 @@ pkg.dependencies = pkg.dependencies || {};
 pkg.dependencies["seanime-server"] = "file:modules/seanime-server";
 write("package.json", JSON.stringify(pkg, null, 2) + "\n");
 
-let config = read("app.config.ts");
+const configPath = path.join(root, "app.config.ts");
+let config = fs.readFileSync(configPath, "utf8");
 if (!config.includes("./plugins/withSeanimeServerNative")) {
-  config = config.replace(/plugins:\s*\[/, 'plugins: [\n            "./plugins/withSeanimeServerNative",');
-  if (!config.includes("./plugins/withSeanimeServerNative")) throw new Error("Could not inject Seanime plugin");
-  write("app.config.ts", config);
+  const marker = '            "expo-router",';
+  if (!config.includes(marker)) throw new Error("Could not find Expo plugin insertion point");
+  config = config.replace(marker, '            "./plugins/withSeanimeServerNative",\n' + marker);
+  fs.writeFileSync(configPath, config);
 }
 
 const profilePath = "app/(app)/(tabs)/(profile)/index.tsx";
 let profile = read(profilePath);
-if (!profile.includes("Embedded Seanime Server")) {
-  const marker = 'label="Change Server URL"';
-  if (!profile.includes(marker)) throw new Error("Could not find Change Server URL profile entry");
-  profile = profile.replace(marker, 'label="Embedded Seanime Server"\n                            detail="Run Seanime directly on this device"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/embedded-server" as never)}\n                        />\n                        <RowDivider />\n                        <ProfileMenuItem\n                            icon="server-outline"\n                            ' + marker);
+if (!profile.includes('label="Embedded Server"')) {
+  const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
+  if (!profile.includes(marker)) throw new Error("Could not find Change Server URL settings entry");
+  const entry = '                        <ProfileMenuItem\n                            icon="hardware-chip-outline"\n                            label="Embedded Server"\n                            detail="Server status, connection check, and startup controls"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/embedded-server" as never)}\n                        />\n                        <RowDivider />\n';
+  profile = profile.replace(marker, entry + marker);
   write(profilePath, profile);
+}
+
+const layoutPath = "app/(app)/(tabs)/(profile)/_layout.tsx";
+let layout = read(layoutPath);
+if (!layout.includes('name="embedded-server"')) {
+  layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="embedded-server" />');
+  write(layoutPath, layout);
 }
 
 for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-server/src/index.ts", "app/(app)/(tabs)/(profile)/embedded-server.tsx"]) {
   if (!fs.existsSync(path.join(root, required))) throw new Error("Missing integrated file: " + required);
 }
-console.log("Integrated Seanime native module, Expo plugin, and profile management entry.");
+console.log("Embedded server module, Settings entry, route, and Expo plugin integrated.");
