@@ -48,6 +48,7 @@ func StopServer() {
     if app != nil {
         app.Cleanup()
     }
+    reportFailure("server stopped")
 }
 `
     fs.writeFileSync(goPath, go)
