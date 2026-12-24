@@ -189,8 +189,8 @@ export default function EmbeddedServerScreen() {
                     </Text>
                 </View>
 
-                <TouchableOpacity accessibilityRole="button" disabled={busy || (running && connected)} onPress={() => void start()} className="rounded-xl bg-primary p-4 items-center">
-                    {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running && connected ? "Server is running" : running ? "Recover embedded server" : "Start embedded server"}</Text>}
+                <TouchableOpacity accessibilityRole="button" disabled={busy || (running && (connected || reachability === "checking"))} onPress={() => void start()} className="rounded-xl bg-primary p-4 items-center">
+                    {busy ? <ActivityIndicator /> : <Text className="font-semibold text-primary-foreground">{running && connected ? "Server is running" : running && reachability === "checking" ? "Checking server…" : running ? "Recover embedded server" : "Start embedded server"}</Text>}
                 </TouchableOpacity>
 
                 <TouchableOpacity accessibilityRole="button" disabled={busy || !running} onPress={stop} className="rounded-xl border border-red-500/50 p-4 items-center">
