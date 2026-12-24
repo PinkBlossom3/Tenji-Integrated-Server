@@ -7,7 +7,7 @@ const swiftPath = path.join(moduleDir, "ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
 
 if (!swift.includes("private static func appendDiagnosticLog")) {
-  const anchor = "  private static var crashDirURL: URL {\n    dataDirURL.appendingPathComponent(\"Tenji-Logs/crash\", isDirectory: true)\n  }"
+  const anchor = "  private static var crashDirURL: URL {\n    dataDirURL.appendingPathComponent(\"seanime-server-offline-logger/crash\", isDirectory: true)\n  }"
   if (!swift.includes(anchor)) throw new Error("Could not locate native crash-log directory")
   const replacement = `${anchor}
 
