@@ -92,10 +92,10 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                 if (cancelled) return
                 const localUrl = status.url || "http://127.0.0.1:43211"
                 let ready = false
-                for (let attempt = 0; attempt < 40; attempt++) {
-                    if (cancelled) return
+                const startupDeadline = Date.now() + 20000
+                while (!cancelled && Date.now() < startupDeadline) {
                     const controller = new AbortController()
-                    const timeout = setTimeout(() => controller.abort(), 4000)
+                    const timeout = setTimeout(() => controller.abort(), 1500)
                     try {
                         const response = await fetch(localUrl + "/api/v1/status", { signal: controller.signal })
                         if (response.ok) {
@@ -107,8 +107,9 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                     } finally {
                         clearTimeout(timeout)
                     }
-                    await new Promise(resolve => setTimeout(resolve, 500))
+                    if (!ready) await new Promise(resolve => setTimeout(resolve, 500))
                 }
+                if (cancelled) return
                 if (!ready) throw new Error("The embedded Seanime server did not become ready.")
                 await setServerUrl(localUrl)
                 if (!cancelled) {
