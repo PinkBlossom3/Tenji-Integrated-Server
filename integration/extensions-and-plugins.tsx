@@ -87,7 +87,6 @@ function ExtensionPreferences({ extension, onClose }: { extension: Extension_Ext
 
 export default function ExtensionsAndPluginsScreen() {
     const [tab, setTab] = React.useState<Tab>("installed")
-    const [checkForUpdates, setCheckForUpdates] = React.useState(false)
     const [category, setCategory] = React.useState("all")
     const [search, setSearch] = React.useState("")
     const [marketplaceUrl, setMarketplaceUrl] = React.useState(getStoredString("marketplace-url") ?? "")
@@ -98,7 +97,7 @@ export default function ExtensionsAndPluginsScreen() {
     const [repositoryPreview, setRepositoryPreview] = React.useState<Extension_Extension[]>([])
     const [preferencesExtension, setPreferencesExtension] = React.useState<Extension_Extension | null>(null)
 
-    const all = useGetAllExtensions(checkForUpdates)
+    const all = useGetAllExtensions(true)
     const marketplace = useGetMarketplaceExtensions(marketplaceUrl || undefined)
     const pluginSettings = useGetPluginSettings()
     const setPinnedTrays = useSetPluginSettingsPinnedTrays()
@@ -204,7 +203,7 @@ export default function ExtensionsAndPluginsScreen() {
                 </View>
 
                 {tab === "installed" ? (
-                    <TouchableOpacity disabled={all.isFetching} onPress={() => setCheckForUpdates(true)} className="rounded-xl border border-border p-3 items-center">
+                    <TouchableOpacity disabled={all.isFetching} onPress={() => void all.refetch()} className="rounded-xl border border-border p-3 items-center">
                         <Text className="text-foreground">{all.isFetching ? "Checking for updates…" : "Check for updates"}</Text>
                     </TouchableOpacity>
                 ) : null}
