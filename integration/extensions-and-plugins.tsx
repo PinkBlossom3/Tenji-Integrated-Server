@@ -170,9 +170,9 @@ export default function ExtensionsAndPluginsScreen() {
 
                 <View className="rounded-xl border border-border p-4 gap-3">
                     <Text className="text-sm font-semibold text-foreground">Install from manifest or repository</Text>
-                    <TextInput value={manifestUrl} onChangeText={setManifestUrl} placeholder="Manifest URL (extension.json)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
-                    <TouchableOpacity disabled={!manifestUrl.trim() || !!busyId} onPress={() => { fetchManifest.mutate({ manifestUri: manifestUrl.trim() }, { onSuccess: data => setManifestPreview(data ?? null) }) }} className="rounded-xl border border-border p-3 items-center">
-                        <Text className="text-foreground">Find manifest</Text>
+                    <TextInput value={manifestUrl} onChangeText={value => { setManifestUrl(value); setManifestPreview(null) }} placeholder="Manifest URL (extension.json)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                    <TouchableOpacity disabled={!manifestUrl.trim() || fetchManifest.isPending || !!busyId} onPress={() => { fetchManifest.mutate({ manifestUri: manifestUrl.trim() }, { onSuccess: data => setManifestPreview(data ?? null) }) }} className="rounded-xl border border-border p-3 items-center">
+                        <Text className="text-foreground">{fetchManifest.isPending ? "Looking up manifest…" : "Find manifest"}</Text>
                     </TouchableOpacity>
                     {manifestPreview ? (
                         <View className="gap-2">
