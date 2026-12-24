@@ -38,7 +38,7 @@ var serverState struct {
     // Keep route construction private until the final, locked startup handoff.
 
     const runAnchor = "core.RunEchoServer(app, echoApp)"
-    if (!go.includes("Serialize the final startup handoff with StopServer")) {
+    if (!go.includes("Publish only after route initialization")) {
         if (!go.includes(runAnchor)) throw new Error("Could not locate Echo server start")
         go = go.replace(
             runAnchor,
