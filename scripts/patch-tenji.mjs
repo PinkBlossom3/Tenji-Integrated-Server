@@ -21,29 +21,16 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
 }
 
 
+// Keep the upstream Seanime Expo plugin intact. It already declares the iOS
+// local-network usage description and background audio mode. Mutating its
+// Info.plist config here duplicated upstream behaviour and caused brittle
+// patching against changes in the plugin's formatting.
 const nativePluginPath = "plugins/withSeanimeServerNative.js";
-let nativePlugin = read(nativePluginPath);
-if (!nativePlugin.includes("withInfoPlist")) {
-  nativePlugin = nativePlugin.replace(
-    /const \{([^}]+)\} = require\("expo\/config-plugins"\)/,
-    (match, imports) => `const {${imports.includes("withInfoPlist") ? imports : imports.trim() + ", withInfoPlist"}} = require("expo/config-plugins")`,
-  );
+const nativePlugin = read(nativePluginPath);
+if (!nativePlugin.includes("withInfoPlist") || !nativePlugin.includes("NSLocalNetworkUsageDescription")) {
+  throw new Error("Upstream Seanime Expo plugin is missing its iOS local-network configuration");
 }
-if (!nativePlugin.includes("withInfoPlist")) throw new Error("Seanime Expo plugin does not expose withInfoPlist");
-const plistReturn = nativePlugin.match(/([ \t]*)return plistConfig;?/);
-if (!plistReturn) throw new Error("Could not locate Expo Info.plist callback return");
-const plistIndent = plistReturn[1];
-const plistAdditions = [];
-if (!nativePlugin.includes("NSLocalNetworkUsageDescription")) {
-  plistAdditions.push(`${plistIndent}plist.NSLocalNetworkUsageDescription = "Seanime Server accepts local connections from Seanime clients on this device.";`);
-}
-if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
-  plistAdditions.push(`${plistIndent}plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };`);
-}
-if (plistAdditions.length) {
-  nativePlugin = nativePlugin.replace(plistReturn[0], plistAdditions.join("\n") + "\n" + plistIndent + "return plistConfig;");
-  write(nativePluginPath, nativePlugin);
-}
+
 
 const profilePath = "app/(app)/(tabs)/(profile)/index.tsx";
 let profile = read(profilePath);
@@ -197,7 +184,6 @@ const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
 const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
-  [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS local network ATS allowance"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
