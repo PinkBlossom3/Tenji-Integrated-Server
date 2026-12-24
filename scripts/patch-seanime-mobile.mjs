@@ -46,6 +46,25 @@ var serverState struct {
         serverState.Unlock()`
     )
 
+    const runAnchor = "core.RunEchoServer(app, echoApp)"
+    if (!go.includes("serverState.Lock()\\n        if serverState.generation != generation")) {
+        if (!go.includes(runAnchor)) throw new Error("Could not locate Echo server start")
+        go = go.replace(
+            runAnchor,
+            `serverState.Lock()
+        if serverState.generation != generation {
+            serverState.Unlock()
+            _ = echoApp.Shutdown(context.Background())
+            app.Cleanup()
+            return
+        }
+        // Serialize the final startup handoff with StopServer so a stop cannot
+        // race between the generation check and Echo beginning to listen.
+        core.RunEchoServer(app, echoApp)
+        serverState.Unlock()`
+        )
+    }
+
     go += `
 
 // StopServer gracefully stops the embedded HTTP server and releases app resources.
