@@ -80,6 +80,7 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
         async function checkServerUrl() {
             const isEmbeddedServer = !serverUrl || serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:")
             if (!isEmbeddedServer) {
+                setShowExternalSetup(false)
                 setIsProvisioning(false)
                 if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
                 return
