@@ -138,6 +138,7 @@ jobs:
         working-directory: work/tenji
         run: |
           npm install
+          node ../../scripts/patch-expo-modules-jsi.mjs .
           npx expo prebuild --platform ios --clean
 
       - name: Install CocoaPods
