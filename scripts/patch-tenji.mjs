@@ -204,6 +204,8 @@ const verification = [
   [finalExtensions.includes("useSetPluginSettingsPinnedTrays"), "Pinned plugin tray API"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
   [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
+  [finalWrapper.includes("import { startServer, stopServer, getStatus } from \"seanime-server\""), "Native server start, stop, and status APIs"],
+  [finalWrapper.includes("await stopServer()") && finalWrapper.includes("one recovery attempt"), "Stale server automatic recovery"],
   [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
   [finalWrapper.includes("Retry server startup"), "First-launch retry screen"],
   [finalWrapper.includes("setShowExternalSetup(true)"), "External server setup fallback"],
