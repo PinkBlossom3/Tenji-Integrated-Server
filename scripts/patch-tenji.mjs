@@ -56,7 +56,7 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
 let wrapper = read(wrapperPath);
-wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, View } from "react-native"');
+wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"');
 if (!wrapper.includes('from "seanime-server"')) {
   wrapper = wrapper.replace(
     'import { ApiLoaders } from "@/api/components/api-loaders"',
@@ -71,6 +71,8 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
     const setServerUrl = useSetServerUrl()
     const pathname = usePathname()
     const [isProvisioning, setIsProvisioning] = React.useState(!serverUrl || serverUrl.startsWith("http://127.0.0.1:"))
+    const [startupError, setStartupError] = React.useState<string | null>(null)
+    const [retryCount, setRetryCount] = React.useState(0)
 
     React.useEffect(() => {
         let cancelled = false
@@ -84,6 +86,7 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
 
             // Start the embedded backend on first launch and every later launch.
             setIsProvisioning(true)
+            setStartupError(null)
             try {
                 const current = await getStatus()
                 const status = current.isRunning
@@ -126,7 +129,22 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
 
         void checkServerUrl()
         return () => { cancelled = true }
-    }, [serverUrl, setServerUrl])
+    }, [serverUrl, setServerUrl, retryCount])
+
+    if (startupError) {
+        return (
+            <View className="flex-1 items-center justify-center bg-background gap-4 px-8">
+                <Text className="text-xl font-semibold text-foreground">Could not start Seanime</Text>
+                <Text className="text-sm text-muted-foreground text-center">{startupError}</Text>
+                <TouchableOpacity accessibilityRole="button" onPress={() => setRetryCount(value => value + 1)} className="w-full max-w-xs rounded-full bg-primary p-4 items-center">
+                    <Text className="font-semibold text-primary-foreground">Retry server startup</Text>
+                </TouchableOpacity>
+                <TouchableOpacity accessibilityRole="button" onPress={() => router.replace("/(out)/set-server-url")} className="w-full max-w-xs rounded-full border border-border p-4 items-center">
+                    <Text className="font-semibold text-foreground">Connect to another server</Text>
+                </TouchableOpacity>
+            </View>
+        )
+    }
 
     return isProvisioning ? (
         <View className="flex-1 items-center justify-center bg-background gap-4">
