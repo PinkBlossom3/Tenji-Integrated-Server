@@ -61,7 +61,8 @@ jobs:
         working-directory: work/seanime/seanime-web
         run: |
           npm ci
-          npm run typecheck\n          npx env-cmd -f .env.mobile rsbuild build
+          npm run typecheck
+          npx env-cmd -f .env.mobile rsbuild build
           rm -rf ../web
           cp -R out ../web
           mkdir -p ../mobile/web
