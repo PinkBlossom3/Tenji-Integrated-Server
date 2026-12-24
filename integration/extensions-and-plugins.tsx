@@ -8,11 +8,13 @@ import {
     useGetAllExtensions,
     useGetExtensionUserConfig,
     useGetMarketplaceExtensions,
+    useGetPluginSettings,
     useGrantPluginPermissions,
     useInstallExternalExtension,
     useInstallExternalExtensionRepository,
     useReloadExternalExtensions,
     useSaveExtensionUserConfig,
+    useSetPluginSettingsPinnedTrays,
 } from "@/api/hooks/extensions.hooks"
 import { getClientIdentity } from "@/api/client/client-identity"
 import { getStoredString, removeStoredKey, setStoredString } from "@/atoms/storage"
@@ -98,6 +100,8 @@ export default function ExtensionsAndPluginsScreen() {
 
     const all = useGetAllExtensions(checkForUpdates)
     const marketplace = useGetMarketplaceExtensions(marketplaceUrl || undefined)
+    const pluginSettings = useGetPluginSettings()
+    const setPinnedTrays = useSetPluginSettingsPinnedTrays()
     const install = useInstallExternalExtension()
     const fetchManifest = useFetchExternalExtensionData(null)
     const installRepository = useInstallExternalExtensionRepository()
@@ -213,6 +217,29 @@ export default function ExtensionsAndPluginsScreen() {
                     <TouchableOpacity disabled={reload.isPending} onPress={() => reload.mutate(undefined, { onSuccess: refresh })} className="rounded-xl border border-border p-3 items-center">
                         <Text className="text-foreground">Reload extensions</Text>
                     </TouchableOpacity>
+                ) : null}
+
+                {tab === "installed" && installed.some(item => item.ext.type === "plugin" && !item.disabled && !item.invalid) ? (
+                    <View className="rounded-xl border border-border p-4 gap-3">
+                        <Text className="font-semibold text-foreground">Plugin tray settings</Text>
+                        <Text className="text-xs text-muted-foreground">Choose which installed plugins appear as pinned trays in the Seanime interface.</Text>
+                        {installed.filter(item => item.ext.type === "plugin" && !item.disabled && !item.invalid).map(({ ext }) => {
+                            const pinned = pluginSettings.data?.pinnedTrayPluginIds ?? []
+                            return (
+                                <View key={ext.id} className="flex-row items-center justify-between">
+                                    <Text className="flex-1 text-sm text-foreground">{ext.name}</Text>
+                                    <Switch
+                                        value={pinned.includes(ext.id)}
+                                        disabled={setPinnedTrays.isPending}
+                                        onValueChange={value => {
+                                            const next = value ? [...pinned, ext.id] : pinned.filter(id => id !== ext.id)
+                                            setPinnedTrays.mutate({ pinnedTrayPluginIds: next }, { onError: error => toast.error(error.message) })
+                                        }}
+                                    />
+                                </View>
+                            )
+                        })}
+                    </View>
                 ) : null}
 
                 {(all.isLoading || marketplace.isLoading) ? <ActivityIndicator /> : null}
