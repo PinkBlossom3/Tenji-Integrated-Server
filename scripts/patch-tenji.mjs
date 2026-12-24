@@ -200,6 +200,18 @@ const finalNativePlugin = read(nativePluginPath);
 const finalExtensions = read("app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx");
 const finalWrapper = read(wrapperPath);
 const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+// Torrent playback is a core Tenji feature: keep its native player, server
+// stream endpoints, WebSocket handoff, and torrent selection UI in the build.
+const torrentHookPath = "src/api/hooks/torrentstream.hooks.ts";
+const torrentControllerPath = "src/components/features/torrentstream/use-torrent-stream-controller.ts";
+const torrentSectionPath = "src/components/features/torrentstream/anime-entry-torrent-stream-section.tsx";
+const playbackCoordinatorPath = "src/lib/player/playback-coordinator.ts";
+const torrentHooks = read(torrentHookPath);
+const torrentController = read(torrentControllerPath);
+const torrentSection = read(torrentSectionPath);
+const playbackCoordinator = read(playbackCoordinatorPath);
+const torrentEndpointPath = "src/api/generated/endpoints.ts";
+const torrentEndpoints = read(torrentEndpointPath);
 const verification = [
   [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
@@ -221,6 +233,13 @@ const verification = [
   [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
   [finalWrapper.includes("Retry server startup"), "First-launch retry screen"],
   [finalWrapper.includes("setShowExternalSetup(true)"), "External server setup fallback"],
+  [torrentHooks.includes("useTorrentstreamStartStream") && torrentHooks.includes("useTorrentstreamStopStream"), "Torrent stream start and stop API hooks"],
+  [torrentEndpoints.includes("/api/v1/torrentstream/start") && torrentEndpoints.includes("/api/v1/torrentstream/stop"), "Seanime torrent streaming HTTP endpoints"],
+  [torrentController.includes("useTorrentstreamStartStream") && torrentController.includes("startTorrentStream"), "Torrent stream controller"],
+  [torrentController.includes("Torrent stream request accepted"), "Torrent stream request and playback handoff"],
+  [torrentSection.includes("TorrentStreamView") && torrentSection.includes("TorrentStreamPickerSheet"), "Torrent stream player and picker UI"],
+  [playbackCoordinator.includes("torrentstream") && playbackCoordinator.includes("NativePlayerEventListener"), "Native torrent playback handoff"],
+  [fs.existsSync(path.join(root, "modules/expo-mpv-player")), "Tenji native MPV player module"],
 ];
 for (const [passed, name] of verification) {
   if (!passed) throw new Error("Integration verification failed: " + name);
