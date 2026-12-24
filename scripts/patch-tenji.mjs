@@ -37,7 +37,7 @@ if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
   if (!nativePlugin.includes(marker)) throw new Error("Could not find iOS local-network plist insertion point");
   nativePlugin = nativePlugin.replace(
     marker,
-    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true }\\n' + marker
+    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true }\n' + marker
   );
   write(nativePluginPath, nativePlugin);
 }
