@@ -69,7 +69,7 @@ wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', '
 if (!wrapper.includes('from "seanime-server"')) {
   wrapper = wrapper.replace(
     'import { ApiLoaders } from "@/api/components/api-loaders"',
-    'import { startServer, getStatus } from "seanime-server"\nimport { ApiLoaders } from "@/api/components/api-loaders"'
+    'import { startServer, stopServer, getStatus } from "seanime-server"\nimport { ApiLoaders } from "@/api/components/api-loaders"'
   );
 }
 const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
@@ -100,34 +100,42 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
             setStartupError(null)
             try {
                 const current = await getStatus()
-                const status = current.isRunning
+                let status = current.isRunning
                     ? current
                     : await startServer({ port: 43211 })
                 if (cancelled) return
-                const localUrl = status.url || "http://127.0.0.1:43211"
-                let ready = false
-                const startupDeadline = Date.now() + 20000
-                while (!cancelled && Date.now() < startupDeadline) {
-                    const controller = new AbortController()
-                    const timeout = setTimeout(() => controller.abort(), 1500)
-                    try {
-                        const response = await fetch(localUrl + "/api/v1/status", { signal: controller.signal })
-                        if (response.ok) {
-                            const payload = await response.json() as { data?: { serverReady?: boolean } }
-                            if (payload.data?.serverReady === true) {
-                                ready = true
-                                break
+                let localUrl = status.url || "http://127.0.0.1:43211"
+                const waitUntilReady = async (url: string) => {
+                    const startupDeadline = Date.now() + 20000
+                    while (!cancelled && Date.now() < startupDeadline) {
+                        const controller = new AbortController()
+                        const timeout = setTimeout(() => controller.abort(), 1500)
+                        try {
+                            const response = await fetch(url + "/api/v1/status", { signal: controller.signal })
+                            if (response.ok) {
+                                const payload = await response.json() as { data?: { serverReady?: boolean } }
+                                if (payload.data?.serverReady === true) return true
                             }
+                        } catch {
+                            // The native server process may be running before Echo is ready.
+                        } finally {
+                            clearTimeout(timeout)
                         }
-                    } catch {
-                        // The native server process may be running before Echo is ready.
-                    } finally {
-                        clearTimeout(timeout)
+                        await new Promise(resolve => setTimeout(resolve, 500))
                     }
-                    if (!ready) await new Promise(resolve => setTimeout(resolve, 500))
+                    return false
+                }
+                let ready = await waitUntilReady(localUrl)
+                // A stale native "running" flag can survive a failed server startup.
+                // Recover once automatically instead of trapping the user on this screen.
+                if (!cancelled && !ready && current.isRunning) {
+                    await stopServer()
+                    status = await startServer({ port: 43211 })
+                    localUrl = status.url || "http://127.0.0.1:43211"
+                    ready = await waitUntilReady(localUrl)
                 }
                 if (cancelled) return
-                if (!ready) throw new Error("The embedded Seanime server did not become ready.")
+                if (!ready) throw new Error("The embedded Seanime server did not become ready after startup and one recovery attempt.")
                 await setServerUrl(localUrl)
                 if (!cancelled) {
                     setIsProvisioning(false)
