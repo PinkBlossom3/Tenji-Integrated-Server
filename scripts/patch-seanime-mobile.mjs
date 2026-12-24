@@ -35,21 +35,7 @@ var serverState struct {
     go = go.replace(echoAnchor, echoAnchor)
     const routesAnchor = "handlers.InitRoutes(app, echoApp)"
     if (!go.includes(routesAnchor)) throw new Error("Could not locate route initialization")
-    go = go.replace(
-        routesAnchor,
-        `handlers.InitRoutes(app, echoApp)
-        // Publish the app only after routes are initialized. StopServer can then
-        // never clean up an app while its route tree is still being constructed.
-        serverState.Lock()
-        if serverState.generation != generation {
-            serverState.Unlock()
-            app.Cleanup()
-            return
-        }
-        serverState.app = app
-        serverState.shutdown = echoApp.Shutdown
-        serverState.Unlock()`
-    )
+    // Keep route construction private until the final, locked startup handoff.
 
     const runAnchor = "core.RunEchoServer(app, echoApp)"
     if (!go.includes("Serialize the final startup handoff with StopServer")) {
@@ -59,12 +45,14 @@ var serverState struct {
             `serverState.Lock()
         if serverState.generation != generation {
             serverState.Unlock()
-            _ = echoApp.Shutdown(context.Background())
             app.Cleanup()
             return
         }
-        // Serialize the final startup handoff with StopServer so a stop cannot
-        // race between the generation check and Echo beginning to listen.
+        // Publish only after route initialization and while holding the same
+        // lock through Echo startup, preventing StopServer from cleaning up
+        // this app twice or racing the server's first listen.
+        serverState.app = app
+        serverState.shutdown = echoApp.Shutdown
         core.RunEchoServer(app, echoApp)
         serverState.Unlock()`
         )
