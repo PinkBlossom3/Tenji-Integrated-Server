@@ -32,9 +32,14 @@ var serverState struct {
 
     const echoAnchor = "echoApp := core.NewEchoApp(app, &WebFS)"
     if (!go.includes(echoAnchor)) throw new Error("Could not locate Echo server initialization")
+    go = go.replace(echoAnchor, echoAnchor)
+    const routesAnchor = "handlers.InitRoutes(app, echoApp)"
+    if (!go.includes(routesAnchor)) throw new Error("Could not locate route initialization")
     go = go.replace(
-        echoAnchor,
-        `echoApp := core.NewEchoApp(app, &WebFS)
+        routesAnchor,
+        `handlers.InitRoutes(app, echoApp)
+        // Publish the app only after routes are initialized. StopServer can then
+        // never clean up an app while its route tree is still being constructed.
         serverState.Lock()
         if serverState.generation != generation {
             serverState.Unlock()
