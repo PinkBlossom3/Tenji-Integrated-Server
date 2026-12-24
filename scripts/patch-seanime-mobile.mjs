@@ -71,7 +71,7 @@ func StopServer() {
     reportFailure("server stopped")
 }
 `
-    for (const required of ["func StopServer()", "serverState.generation", "echoApp.Shutdown", "app.Cleanup()", 'reportFailure("server stopped)']) {
+    for (const required of ["func StopServer()", "serverState.generation", "echoApp.Shutdown", "app.Cleanup()", 'reportFailure("server stopped")']) {
         if (!go.includes(required)) throw new Error("Go shutdown patch is incomplete: " + required)
     }
     fs.writeFileSync(goPath, go)
