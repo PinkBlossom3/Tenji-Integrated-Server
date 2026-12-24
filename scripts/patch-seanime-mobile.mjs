@@ -17,23 +17,43 @@ var WebFS embed.FS
 
 var serverState struct {
     sync.Mutex
+    generation uint64
     app *core.App
     shutdown func(context.Context) error
 }`
     )
+
+    const startAnchor = "func StartServer(dataDir string, cacheDir string, port int) {\n\tclearFailure()"
+    if (!go.includes(startAnchor)) throw new Error("Could not locate StartServer entry point")
     go = go.replace(
-        "echoApp := core.NewEchoApp(app, &WebFS)",
+        startAnchor,
+        "func StartServer(dataDir string, cacheDir string, port int) {\n\tserverState.Lock()\n\tserverState.generation++\n\tgeneration := serverState.generation\n\tserverState.Unlock()\n\tclearFailure()"
+    )
+
+    const echoAnchor = "echoApp := core.NewEchoApp(app, &WebFS)"
+    if (!go.includes(echoAnchor)) throw new Error("Could not locate Echo server initialization")
+    go = go.replace(
+        echoAnchor,
         `echoApp := core.NewEchoApp(app, &WebFS)
         serverState.Lock()
+        if serverState.generation != generation {
+            serverState.Unlock()
+            app.Cleanup()
+            return
+        }
         serverState.app = app
         serverState.shutdown = echoApp.Shutdown
         serverState.Unlock()`
     )
+
     go += `
 
 // StopServer gracefully stops the embedded HTTP server and releases app resources.
+// Incrementing the generation also cancels a StartServer goroutine that has not
+// finished initializing yet, preventing a late startup after the user presses Stop.
 func StopServer() {
     serverState.Lock()
+    serverState.generation++
     shutdown := serverState.shutdown
     app := serverState.app
     serverState.shutdown = nil
@@ -56,10 +76,26 @@ func StopServer() {
 
 const swiftPath = path.join(mobileRepo, "modules/seanime-server/ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
-swift = swift.replace(
-  '  private static func handleFailure(_ reason: String) {',
-  '  private static func handleFailure(_ reason: String) {\n    if reason == "server stopped" {\n      lock.lock()\n      serverStarted = false\n      lock.unlock()\n      startedAt = nil\n      setState("stopped", error: nil)\n      return\n    }'
-)
+const failureAnchor = '  private static func handleFailure(_ reason: String) {'
+const stoppedHandler = `  private static func handleFailure(_ reason: String) {
+    if reason == "server stopped" {
+      lock.lock()
+      // A delayed stop notification must not overwrite a newer start.
+      let isStillStopping = state == "stopping" || state == "stopped"
+      if isStillStopping {
+        serverStarted = false
+      }
+      lock.unlock()
+      guard isStillStopping else { return }
+      startedAt = nil
+      setState("stopped", error: nil)
+      return
+    }`
+if (!swift.includes('if reason == "server stopped"')) {
+    if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
+    swift = swift.replace(failureAnchor, stoppedHandler)
+}
+
 const oldStop = `  static func stop() -> [String: Any] {
     setState("stopping", error: nil)
     stopSilentAudio()
@@ -89,9 +125,12 @@ const newStop = `  static func stop() -> [String: Any] {
     setState("stopped", error: nil)
     return status()
   }`
-if (swift.includes(oldStop)) swift = swift.replace(oldStop, newStop)
+if (swift.includes(oldStop)) {
+    swift = swift.replace(oldStop, newStop)
+} else if (!swift.includes("MobileStopServer()")) {
+    throw new Error("Could not safely replace the original iOS stop implementation")
+}
 swift = swift.replace('"canStopWithoutExiting": false', '"canStopWithoutExiting": true')
-if (!swift.includes("MobileStopServer()")) throw new Error("Failed to wire graceful Go server shutdown into the iOS module")
 fs.writeFileSync(swiftPath, swift)
 
-console.log("Patched Seanime mobile backend and iOS bridge for graceful server shutdown.")
+console.log("Patched Seanime mobile backend with race-safe graceful shutdown and iOS bridge controls.")
