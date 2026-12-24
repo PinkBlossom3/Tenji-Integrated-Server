@@ -1,0 +1,254 @@
+import * as React from "react"
+import { ActivityIndicator, Alert, Image, Modal, ScrollView, Switch, Text, TextInput, TouchableOpacity, View } from "react-native"
+import { useServerMutation } from "@/api/client/requests"
+import { API_ENDPOINTS } from "@/api/generated/endpoints"
+import type { Extension_Extension, Extension_InvalidExtension, ExtensionRepo_AllExtensions, ExtensionRepo_ExtensionUserConfig } from "@/api/generated/types"
+import {
+    useFetchExternalExtensionData,
+    useGetAllExtensions,
+    useGetExtensionUserConfig,
+    useGetMarketplaceExtensions,
+    useGrantPluginPermissions,
+    useInstallExternalExtension,
+    useInstallExternalExtensionRepository,
+    useReloadExternalExtensions,
+    useSaveExtensionUserConfig,
+    useSetPluginSettingsPinnedTrays,
+} from "@/api/hooks/extensions.hooks"
+import { getClientIdentity } from "@/api/client/client-identity"
+import { getStoredString, removeStoredKey, setStoredString } from "@/atoms/storage"
+import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
+import { toast } from "@/lib/utils/toast"
+
+const CATEGORIES = [
+    ["all", "All"],
+    ["plugin", "Plugins"],
+    ["anime-torrent-provider", "Anime Torrents"],
+    ["manga-provider", "Manga"],
+    ["onlinestream-provider", "Online Streaming"],
+    ["custom-source", "Custom Sources"],
+] as const
+
+type Tab = "installed" | "marketplace"
+
+function ExtensionPreferences({ extension, onClose }: { extension: Extension_Extension; onClose: () => void }) {
+    const { data, isLoading } = useGetExtensionUserConfig(extension.id)
+    const save = useSaveExtensionUserConfig()
+    const [values, setValues] = React.useState<Record<string, string>>({})
+    React.useEffect(() => {
+        const next: Record<string, string> = {}
+        for (const field of data?.userConfig?.fields ?? []) {
+            next[field.name] = data?.savedUserConfig?.values?.[field.name] ?? field.default ?? ""
+        }
+        setValues(next)
+    }, [data])
+    const fields = data?.userConfig?.fields ?? []
+    return (
+        <Modal visible transparent animationType="slide" onRequestClose={onClose}>
+            <View className="flex-1 justify-end bg-black/70">
+                <View className="max-h-[85%] rounded-t-3xl border border-border bg-background p-5">
+                    <View className="flex-row items-center justify-between mb-4">
+                        <Text className="text-lg font-bold text-foreground">{extension.name} preferences</Text>
+                        <TouchableOpacity onPress={onClose}><Text className="text-primary">Close</Text></TouchableOpacity>
+                    </View>
+                    {isLoading ? <ActivityIndicator /> : fields.length === 0 ? (
+                        <Text className="text-sm text-muted-foreground">This extension does not expose configurable preferences.</Text>
+                    ) : (
+                        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 14 }}>
+                            {fields.map(field => (
+                                <View key={field.name} className="gap-2">
+                                    <Text className="text-sm font-semibold text-foreground">{field.label}</Text>
+                                    {field.type === "switch" ? (
+                                        <Switch value={(values[field.name] ?? field.default) === "true"} onValueChange={v => setValues(old => ({ ...old, [field.name]: v ? "true" : "false" }))} />
+                                    ) : field.type === "select" && field.options ? (
+                                        <View className="gap-2">
+                                            {field.options.map(option => (
+                                                <TouchableOpacity key={option.value} onPress={() => setValues(old => ({ ...old, [field.name]: option.value }))} className={`rounded-xl border p-3 ${(values[field.name] ?? field.default) === option.value ? "border-primary bg-primary/10" : "border-border"}`}>
+                                                    <Text className="text-foreground">{option.label}</Text>
+                                                </TouchableOpacity>
+                                            ))}
+                                        </View>
+                                    ) : (
+                                        <TextInput value={values[field.name] ?? field.default ?? ""} onChangeText={v => setValues(old => ({ ...old, [field.name]: v }))} placeholder={field.label} placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                                    )}
+                                </View>
+                            ))}
+                            <TouchableOpacity disabled={save.isPending} onPress={() => save.mutate({ id: extension.id, version: data?.userConfig?.version ?? 0, values }, { onSuccess: onClose })} className="rounded-xl bg-primary p-4 items-center">
+                                <Text className="font-semibold text-primary-foreground">{save.isPending ? "Saving…" : "Save preferences"}</Text>
+                            </TouchableOpacity>
+                        </ScrollView>
+                    )}
+                </View>
+            </View>
+        </Modal>
+    )
+}
+
+export default function ExtensionsAndPluginsScreen() {
+    const [tab, setTab] = React.useState<Tab>("installed")
+    const [category, setCategory] = React.useState("all")
+    const [search, setSearch] = React.useState("")
+    const [marketplaceUrl, setMarketplaceUrl] = React.useState(getStoredString("marketplace-url") ?? "")
+    const [showMarketplaceSettings, setShowMarketplaceSettings] = React.useState(false)
+    const [manifestUrl, setManifestUrl] = React.useState("")
+    const [repositoryUrl, setRepositoryUrl] = React.useState("")
+    const [preferencesExtension, setPreferencesExtension] = React.useState<Extension_Extension | null>(null)
+
+    const all = useGetAllExtensions(false)
+    const marketplace = useGetMarketplaceExtensions(marketplaceUrl || undefined)
+    const install = useInstallExternalExtension()
+    const fetchManifest = useFetchExternalExtensionData(null)
+    const installRepository = useInstallExternalExtensionRepository()
+    const uninstall = useServerMutation<boolean, { id: string }>({
+        endpoint: API_ENDPOINTS.EXTENSIONS.UninstallExternalExtension.endpoint,
+        method: "POST",
+    })
+    const toggle = useServerMutation<boolean, { id: string; disabled: boolean }>({
+        endpoint: API_ENDPOINTS.EXTENSIONS.SetExternalExtensionDisabled.endpoint,
+        method: "POST",
+    })
+    const grant = useGrantPluginPermissions()
+    const reload = useReloadExternalExtensions()
+    const pinned = useSetPluginSettingsPinnedTrays()
+    const [busyId, setBusyId] = React.useState<string | null>(null)
+
+    const installed = React.useMemo(() => [
+        ...(all.data?.extensions ?? []).map(ext => ({ ext, disabled: false, invalid: undefined as Extension_InvalidExtension | undefined })),
+        ...(all.data?.disabledExtensions ?? []).map(ext => ({ ext, disabled: true, invalid: undefined as Extension_InvalidExtension | undefined })),
+        ...(all.data?.invalidExtensions ?? []).map(item => ({ ext: item.extension, disabled: false, invalid: item })),
+    ], [all.data])
+    const installedIds = React.useMemo(() => new Set(installed.map(item => item.ext.id)), [installed])
+    const source = tab === "installed" ? installed.map(item => item.ext) : marketplace.data ?? []
+    const filtered = source.filter(ext => (category === "all" || ext.type === category) && (!search.trim() || [ext.name, ext.id, ext.description].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())))).sort((a,b) => a.name.localeCompare(b.name))
+    const refresh = async () => { await Promise.all([all.refetch(), marketplace.refetch()]) }
+
+    const perform = async (id: string, action: () => Promise<unknown>) => {
+        if (busyId) return
+        setBusyId(id)
+        try { await action(); await refresh() }
+        catch (error) { toast.error(error instanceof Error ? error.message : "Extension action failed") }
+        finally { setBusyId(null) }
+    }
+
+    const installByManifest = (uri: string) => perform(uri, async () => {
+        await install.mutateAsync({ manifestUri: uri })
+        toast.success("Extension installed")
+    })
+    const uninstallById = (ext: Extension_Extension) => Alert.alert("Uninstall extension", `Uninstall "${ext.name}"?`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Uninstall", style: "destructive", onPress: () => void perform(ext.id, async () => { await uninstall.mutateAsync({ id: ext.id }); toast.success("Extension uninstalled") }) },
+    ])
+    const grantPermissions = (ext: Extension_Extension) => Alert.alert("Grant plugin permissions", `Allow "${ext.name}" to use the permissions listed in its manifest? Only grant permissions to plugins you trust.`, [
+        { text: "Cancel", style: "cancel" },
+        { text: "Grant", onPress: () => void perform(ext.id, async () => { await grant.mutateAsync({ id: ext.id, clientId: getClientIdentity().clientId }); toast.success("Plugin permissions granted") }) },
+    ])
+
+    return (
+        <View className="flex-1 bg-background">
+            <ProfileSubpageHeader title="Extensions & Plugins" detail="Install and manage Seanime plugins and content providers" />
+            <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }} keyboardShouldPersistTaps="handled">
+                <View className="flex-row gap-2">
+                    {(["installed", "marketplace"] as const).map(value => (
+                        <TouchableOpacity key={value} onPress={() => { setTab(value); setCategory("all") }} className={`flex-1 rounded-xl p-3 items-center ${tab === value ? "bg-primary" : "border border-border bg-card"}`}>
+                            <Text className={tab === value ? "font-semibold text-primary-foreground" : "font-semibold text-foreground"}>{value === "installed" ? "Installed" : "Marketplace"}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </View>
+                <View className="flex-row gap-2">
+                    <TextInput value={search} onChangeText={setSearch} placeholder="Search extensions and plugins…" placeholderTextColor="#888" autoCapitalize="none" className="flex-1 rounded-xl border border-border bg-card px-3 py-3 text-foreground" />
+                    <TouchableOpacity onPress={() => setShowMarketplaceSettings(true)} className="rounded-xl border border-border px-3 justify-center"><Text className="text-foreground">URL</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => void refresh()} className="rounded-xl border border-border px-3 justify-center"><Text className="text-foreground">↻</Text></TouchableOpacity>
+                </View>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                    {CATEGORIES.map(([id,label]) => (
+                        <TouchableOpacity key={id} onPress={() => setCategory(id)} className={`rounded-full border px-3 py-2 ${category === id ? "border-primary bg-primary/10" : "border-border"}`}>
+                            <Text className={category === id ? "text-primary" : "text-muted-foreground"}>{label}</Text>
+                        </TouchableOpacity>
+                    ))}
+                </ScrollView>
+
+                <View className="rounded-xl border border-border p-4 gap-3">
+                    <Text className="text-sm font-semibold text-foreground">Install from manifest or repository</Text>
+                    <TextInput value={manifestUrl} onChangeText={setManifestUrl} placeholder="Manifest URL (extension.json)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                    <TouchableOpacity disabled={!manifestUrl.trim() || !!busyId} onPress={() => void perform("manifest", async () => { await fetchManifest.mutateAsync({ manifestUri: manifestUrl.trim() }); const ext = fetchManifest.data; if (!ext) throw new Error("Manifest could not be loaded. Tap Find again after the lookup completes."); })} className="rounded-xl border border-border p-3 items-center">
+                        <Text className="text-foreground">Find manifest</Text>
+                    </TouchableOpacity>
+                    {fetchManifest.data ? (
+                        <View className="gap-2">
+                            <Text className="font-semibold text-foreground">{fetchManifest.data.name}</Text>
+                            <Text className="text-xs text-muted-foreground">{fetchManifest.data.description}</Text>
+                            <TouchableOpacity disabled={!!busyId || installedIds.has(fetchManifest.data.id)} onPress={() => void installByManifest(fetchManifest.data!.manifestURI)} className="rounded-xl bg-primary p-3 items-center">
+                                <Text className="font-semibold text-primary-foreground">{installedIds.has(fetchManifest.data.id) ? "Already installed" : "Install extension"}</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : null}
+                    <TextInput value={repositoryUrl} onChangeText={setRepositoryUrl} placeholder="Repository URL (JSON)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                    <TouchableOpacity disabled={!repositoryUrl.trim() || installRepository.isPending} onPress={() => void installRepository.mutateAsync({ repositoryUri: repositoryUrl.trim(), install: true }).then(refresh).catch(error => toast.error(error instanceof Error ? error.message : "Repository import failed"))} className="rounded-xl border border-border p-3 items-center">
+                        <Text className="text-foreground">Import and install repository</Text>
+                    </TouchableOpacity>
+                </View>
+
+                {tab === "installed" && all.data?.hasUpdate?.length ? (
+                    <TouchableOpacity disabled={!!busyId} onPress={() => void perform("updates", async () => { for (const update of all.data?.hasUpdate ?? []) { if (!all.data?.unsafeExtensions?.[update.extensionID]) await install.mutateAsync({ manifestUri: update.manifestURI }) } })} className="rounded-xl bg-primary/10 border border-primary/30 p-3 items-center">
+                        <Text className="font-semibold text-primary">Update all safe extensions ({all.data.hasUpdate.length})</Text>
+                    </TouchableOpacity>
+                ) : null}
+                {tab === "installed" ? (
+                    <TouchableOpacity disabled={reload.isPending} onPress={() => reload.mutate(undefined, { onSuccess: refresh })} className="rounded-xl border border-border p-3 items-center">
+                        <Text className="text-foreground">Reload extensions</Text>
+                    </TouchableOpacity>
+                ) : null}
+
+                {(all.isLoading || marketplace.isLoading) ? <ActivityIndicator /> : null}
+                {filtered.map(ext => {
+                    const record = installed.find(item => item.ext.id === ext.id)
+                    const invalid = record?.invalid
+                    const isPlugin = ext.type === "plugin"
+                    const permissionMissing = invalid?.code === "plugin_permissions_not_granted"
+                    return (
+                        <View key={ext.id} className="rounded-2xl border border-border bg-card p-4 gap-3">
+                            <View className="flex-row items-center gap-3">
+                                {ext.icon ? <Image source={{ uri: ext.icon }} className="h-11 w-11 rounded-xl" /> : <View className="h-11 w-11 rounded-xl bg-background items-center justify-center"><Text className="text-lg font-bold text-foreground">{ext.name.slice(0,1).toUpperCase()}</Text></View>}
+                                <View className="flex-1 gap-1">
+                                    <Text className="font-semibold text-foreground">{ext.name}</Text>
+                                    <Text className="text-xs text-muted-foreground">{isPlugin ? "Plugin" : ext.type} · {ext.author || "Unknown author"} · v{ext.version}</Text>
+                                </View>
+                                {tab === "marketplace" ? (
+                                    <TouchableOpacity disabled={installedIds.has(ext.id) || !!busyId} onPress={() => void installByManifest(ext.manifestURI)} className="rounded-lg bg-primary px-3 py-2">
+                                        <Text className="font-semibold text-primary-foreground">{installedIds.has(ext.id) ? "Installed" : "Install"}</Text>
+                                    </TouchableOpacity>
+                                ) : ext.manifestURI === "builtin" ? <Text className="text-xs text-muted-foreground">Built-in</Text> : (
+                                    <Switch value={!record?.disabled && !invalid} disabled={!!invalid || !!busyId} onValueChange={value => void perform(ext.id, async () => { await toggle.mutateAsync({ id: ext.id, disabled: !value }) })} />
+                                )}
+                            </View>
+                            {!!ext.description && <Text className="text-sm text-muted-foreground">{ext.description}</Text>}
+                            {invalid ? <View className="rounded-xl bg-amber-500/10 p-3 gap-2"><Text className="text-sm text-amber-300">{invalid.pluginPermissionDescription || invalid.reason || invalid.code}</Text>{permissionMissing ? <TouchableOpacity onPress={() => grantPermissions(ext)} className="rounded-lg bg-amber-500/20 p-3 items-center"><Text className="font-semibold text-amber-200">Review and grant permissions</Text></TouchableOpacity> : null}</View> : null}
+                            {tab === "installed" && ext.manifestURI !== "builtin" ? (
+                                <View className="flex-row flex-wrap gap-2">
+                                    <TouchableOpacity onPress={() => setPreferencesExtension(ext)} className="rounded-lg border border-border px-3 py-2"><Text className="text-foreground">Preferences</Text></TouchableOpacity>
+                                    <TouchableOpacity onPress={() => uninstallById(ext)} className="rounded-lg border border-red-500/40 px-3 py-2"><Text className="text-red-400">Uninstall</Text></TouchableOpacity>
+                                </View>
+                            ) : null}
+                        </View>
+                    )
+                })}
+                {!filtered.length && !all.isLoading && !marketplace.isLoading ? <Text className="py-10 text-center text-muted-foreground">No extensions found.</Text> : null}
+            </ScrollView>
+
+            <Modal visible={showMarketplaceSettings} transparent animationType="fade" onRequestClose={() => setShowMarketplaceSettings(false)}>
+                <View className="flex-1 justify-center bg-black/70 px-6">
+                    <View className="rounded-2xl border border-border bg-background p-5 gap-4">
+                        <Text className="text-lg font-bold text-foreground">Marketplace settings</Text>
+                        <Text className="text-sm text-muted-foreground">Set a custom marketplace registry URL. Leave blank to use Seanime's default marketplace.</Text>
+                        <TextInput value={marketplaceUrl} onChangeText={setMarketplaceUrl} placeholder="https://…/marketplace.json" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                        <View className="flex-row gap-2">
+                            <TouchableOpacity onPress={() => { removeStoredKey("marketplace-url"); setMarketplaceUrl(""); setShowMarketplaceSettings(false); setTimeout(() => void marketplace.refetch(), 100) }} className="flex-1 rounded-xl border border-border p-3 items-center"><Text className="text-foreground">Reset</Text></TouchableOpacity>
+                            <TouchableOpacity onPress={() => { setStoredString("marketplace-url", marketplaceUrl.trim()); setShowMarketplaceSettings(false); void marketplace.refetch() }} className="flex-1 rounded-xl bg-primary p-3 items-center"><Text className="font-semibold text-primary-foreground">Save</Text></TouchableOpacity>
+                        </View>
+                    </View>
+                </View>
+            </Modal>
+            {preferencesExtension ? <ExtensionPreferences extension={preferencesExtension} onClose={() => setPreferencesExtension(null)} /> : null}
+        </View>
+    )
+}
