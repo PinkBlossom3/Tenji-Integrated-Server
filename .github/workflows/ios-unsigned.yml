@@ -8,7 +8,8 @@ on:
       - ".github/workflows/ios-unsigned.yml"
       - "scripts/patch-tenji.mjs"
       - "scripts/patch-seanime-mobile.mjs"
-      - "scripts/patch-expo-modules-jsi.mjs"\n      - "scripts/patch-crash-diagnostics.mjs"
+      - "scripts/patch-expo-modules-jsi.mjs"
+      - "scripts/patch-crash-diagnostics.mjs"
       - "integration/**"
 
 permissions:
@@ -82,7 +83,8 @@ jobs:
         run: |
           node --check scripts/patch-seanime-mobile.mjs
           node --check scripts/patch-tenji.mjs
-          node --check scripts/patch-expo-modules-jsi.mjs\n          node --check scripts/patch-crash-diagnostics.mjs
+          node --check scripts/patch-expo-modules-jsi.mjs
+          node --check scripts/patch-crash-diagnostics.mjs
 
       - name: Install gomobile
         run: |
@@ -107,7 +109,10 @@ jobs:
       - name: Patch graceful embedded server shutdown
         run: node scripts/patch-seanime-mobile.mjs work/seanime work/server-mobile
 
-      - name: Install persistent startup diagnostics\n        run: node scripts/patch-crash-diagnostics.mjs work/server-mobile\n\n      - name: Verify embedded server security and torrent runtime
+      - name: Install persistent startup diagnostics
+        run: node scripts/patch-crash-diagnostics.mjs work/server-mobile
+
+      - name: Verify embedded server security and torrent runtime
         run: |
           set -euo pipefail
           grep -Fq 'Host:             "127.0.0.1",' work/seanime/mobile/mobile.go
