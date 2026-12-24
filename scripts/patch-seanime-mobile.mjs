@@ -129,7 +129,7 @@ func StopServer() {
     const flagsAnchor = "flags := core.SeanimeFlags{\n\t\t\tDataDir:          dataDir,"
     if (!go.includes('Host:             "127.0.0.1",')) {
         if (!go.includes(flagsAnchor)) throw new Error("Could not locate Seanime flags for loopback binding")
-        go = go.replace(flagsAnchor, "flags := core.SeanimeFlags{\n\t\t\tHost:             \\\"127.0.0.1\\\",\n\t\t\tDataDir:          dataDir,")
+        go = go.replace(flagsAnchor, "flags := core.SeanimeFlags{\n\t\t\tHost:             \"127.0.0.1\",\n\t\t\tDataDir:          dataDir,")
     }
     if (!go.includes('Host:             "127.0.0.1",')) throw new Error("Embedded Seanime server is not forced to loopback")
     fs.writeFileSync(goPath, go)
