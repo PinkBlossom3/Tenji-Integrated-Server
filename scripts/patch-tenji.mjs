@@ -20,6 +20,19 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
   fs.writeFileSync(configPath, config);
 }
 
+
+const nativePluginPath = "plugins/withSeanimeServerNative.js";
+let nativePlugin = read(nativePluginPath);
+if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
+  const plistAnchor = '        return plistConfig;';
+  if (!nativePlugin.includes(plistAnchor)) throw new Error("Could not patch iOS local networking permissions");
+  nativePlugin = nativePlugin.replace(
+    plistAnchor,
+    '        plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };\\n' + plistAnchor
+  );
+  write(nativePluginPath, nativePlugin);
+}
+
 const profilePath = "app/(app)/(tabs)/(profile)/index.tsx";
 let profile = read(profilePath);
 if (!profile.includes('label="Embedded Server"')) {
