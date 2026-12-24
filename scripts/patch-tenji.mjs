@@ -40,4 +40,55 @@ if (!layout.includes('name="embedded-server"')) {
 for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-server/src/index.ts", "app/(app)/(tabs)/(profile)/embedded-server.tsx"]) {
   if (!fs.existsSync(path.join(root, required))) throw new Error("Missing integrated file: " + required);
 }
-console.log("Embedded server module, Settings entry, route, and Expo plugin integrated.");
+
+const wrapperPath = "src/api/components/server-data-wrapper.tsx";
+let wrapper = read(wrapperPath);
+if (!wrapper.includes('from "seanime-server"')) {
+  wrapper = wrapper.replace(
+    'import { ApiLoaders } from "@/api/components/api-loaders"',
+    'import { startServer, getStatus } from "seanime-server"\\nimport { ApiLoaders } from "@/api/components/api-loaders"'
+  );
+}
+const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
+const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(");
+if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries");
+const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
+    const serverUrl = useServerUrl()
+    const setServerUrl = useSetServerUrl()
+    const pathname = usePathname()
+
+    React.useEffect(() => {
+        let cancelled = false
+        async function checkServerUrl() {
+            if (serverUrl) {
+                if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
+                return
+            }
+
+            // First launch: provision the on-device Seanime server automatically.
+            try {
+                const current = await getStatus()
+                const status = current.isRunning
+                    ? current
+                    : await startServer({ port: 43211 })
+                if (cancelled) return
+                await setServerUrl(status.url || "http://127.0.0.1:43211")
+            } catch {
+                // If the native bridge is unavailable, retain the original manual URL setup.
+                if (!cancelled && pathname !== "/set-server-url") {
+                    router.replace("/(out)/set-server-url")
+                }
+            }
+        }
+
+        void checkServerUrl()
+        return () => { cancelled = true }
+    }, [serverUrl, pathname, setServerUrl])
+
+    return <>{children}</>
+}
+
+`;
+wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
+write(wrapperPath, wrapper);
+\nconsole.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated.");
