@@ -77,7 +77,7 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
         async function checkServerUrl() {
             if (serverUrl) {
                 setIsProvisioning(false)
-                if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
+                if (pathname !== "/set-server-url" || serverUrl === "http://127.0.0.1:43211") router.replace("/(app)/(tabs)/(library)")
                 return
             }
 
