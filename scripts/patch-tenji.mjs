@@ -65,7 +65,7 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
 let wrapper = read(wrapperPath);
-wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"');
+wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, Text, TouchableOpacity, View } from "react-native"');
 if (!wrapper.includes('from "seanime-server"')) {
   wrapper = wrapper.replace(
     'import { ApiLoaders } from "@/api/components/api-loaders"',
