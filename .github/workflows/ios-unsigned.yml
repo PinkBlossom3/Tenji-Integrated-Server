@@ -174,8 +174,12 @@ jobs:
           EXPO="$APP/Frameworks/ExpoModulesCore.framework/ExpoModulesCore"
           test -f "$REACT"
           test -f "$EXPO"
-          nm -gU "$REACT" | grep -Fq '_OBJC_CLASS_$_RCTStatusBarAppearance'
-          nm -u "$EXPO" | grep -Fq '_OBJC_CLASS_$_RCTStatusBarAppearance'
+          # Do not pipe nm into grep -q: grep may close the pipe early, causing
+          # Apple's nm/LLVM to report SIGPIPE under pipefail even when the symbol exists.
+          nm -gU "$REACT" > "$RUNNER_TEMP/react-symbols.txt"
+          nm -u "$EXPO" > "$RUNNER_TEMP/expo-undefined-symbols.txt"
+          grep -F '_OBJC_CLASS_$_RCTStatusBarAppearance' "$RUNNER_TEMP/react-symbols.txt" > /dev/null
+          grep -F '_OBJC_CLASS_$_RCTStatusBarAppearance' "$RUNNER_TEMP/expo-undefined-symbols.txt" > /dev/null
           echo "ExpoModulesCore status-bar class dependency is exported by the bundled React framework."
 
       - name: Package unsigned IPA
