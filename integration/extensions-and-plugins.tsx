@@ -231,20 +231,28 @@ export default function ExtensionsAndPluginsScreen() {
                     </TouchableOpacity>
                 ) : null}
 
-                {tab === "installed" && installed.some(item => item.ext.type === "plugin" && !item.disabled && !item.invalid) ? (
+                {tab === "installed" && installed.some(item => item.ext.type === "plugin" && !item.invalid) ? (
                     <View className="rounded-xl border border-border p-4 gap-3">
                         <Text className="font-semibold text-foreground">Plugin tray settings</Text>
-                        <Text className="text-xs text-muted-foreground">Choose which installed plugins appear as pinned trays in the Seanime interface.</Text>
-                        {installed.filter(item => item.ext.type === "plugin" && !item.disabled && !item.invalid).map(({ ext }) => {
+                        <Text className="text-xs text-muted-foreground">Choose which installed plugins appear as pinned trays in the Seanime interface. Disabled plugins cannot be newly pinned, but existing pins can be removed.</Text>
+                        {pluginSettings.isLoading ? <ActivityIndicator /> : null}
+                        {pluginSettings.isError ? (
+                            <View className="gap-2">
+                                <Text className="text-xs text-red-300">{pluginSettings.error instanceof Error ? pluginSettings.error.message : "Could not load plugin tray settings."}</Text>
+                                <TouchableOpacity onPress={() => void pluginSettings.refetch()} className="rounded-lg border border-border p-2 items-center"><Text className="text-foreground">Retry tray settings</Text></TouchableOpacity>
+                            </View>
+                        ) : null}
+                        {installed.filter(item => item.ext.type === "plugin" && !item.invalid).map(({ ext, disabled }) => {
                             const pinned = pluginSettings.data?.pinnedTrayPluginIds ?? []
+                            const isPinned = pinned.includes(ext.id)
                             return (
                                 <View key={ext.id} className="flex-row items-center justify-between">
-                                    <Text className="flex-1 text-sm text-foreground">{ext.name}</Text>
+                                    <Text className="flex-1 text-sm text-foreground">{ext.name}{disabled ? " · disabled" : ""}</Text>
                                     <Switch
-                                        value={pinned.includes(ext.id)}
-                                        disabled={setPinnedTrays.isPending}
+                                        value={isPinned}
+                                        disabled={setPinnedTrays.isPending || (disabled && !isPinned) || pluginSettings.isError}
                                         onValueChange={value => {
-                                            const next = value ? [...pinned, ext.id] : pinned.filter(id => id !== ext.id)
+                                            const next = value ? [...new Set([...pinned, ext.id])] : pinned.filter(id => id !== ext.id)
                                             setPinnedTrays.mutate({ pinnedTrayPluginIds: next }, { onError: error => toast.error(error.message) })
                                         }}
                                     />
