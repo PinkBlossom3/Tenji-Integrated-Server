@@ -71,6 +71,9 @@ func StopServer() {
     reportFailure("server stopped")
 }
 `
+    for (const required of ["func StopServer()", "serverState.generation", "echoApp.Shutdown", "app.Cleanup()", 'reportFailure("server stopped)']) {
+        if (!go.includes(required)) throw new Error("Go shutdown patch is incomplete: " + required)
+    }
     fs.writeFileSync(goPath, go)
 }
 
@@ -131,6 +134,9 @@ if (swift.includes(oldStop)) {
     throw new Error("Could not safely replace the original iOS stop implementation")
 }
 swift = swift.replace('"canStopWithoutExiting": false', '"canStopWithoutExiting": true')
+for (const required of ["MobileStopServer()", '"canStopWithoutExiting": true', 'if reason == "server stopped"']) {
+    if (!swift.includes(required)) throw new Error("Swift shutdown patch is incomplete: " + required)
+}
 fs.writeFileSync(swiftPath, swift)
 
 console.log("Patched Seanime mobile backend with race-safe graceful shutdown and iOS bridge controls.")
