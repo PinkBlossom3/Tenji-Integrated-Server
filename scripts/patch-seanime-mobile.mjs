@@ -124,6 +124,14 @@ func StopServer() {
     for (const required of ["var app *core.App", "if !published {", "app = core.NewApp("]) {
         if (!go.includes(required)) throw new Error("Go panic cleanup patch is incomplete: " + required)
     }
+    // The embedded server must remain private to the device, even when an
+    // existing Seanime config contains a LAN-facing server.host value.
+    const flagsAnchor = "flags := core.SeanimeFlags{\n\t\t\tDataDir:          dataDir,"
+    if (!go.includes('Host:             "127.0.0.1",')) {
+        if (!go.includes(flagsAnchor)) throw new Error("Could not locate Seanime flags for loopback binding")
+        go = go.replace(flagsAnchor, "flags := core.SeanimeFlags{\n\t\t\tHost:             \\\"127.0.0.1\\\",\n\t\t\tDataDir:          dataDir,")
+    }
+    if (!go.includes('Host:             "127.0.0.1",')) throw new Error("Embedded Seanime server is not forced to loopback")
     fs.writeFileSync(goPath, go)
 }
 
