@@ -24,7 +24,24 @@ if (!config.includes("./plugins/withSeanimeServerNative")) {
 const nativePluginPath = "plugins/withSeanimeServerNative.js";
 let nativePlugin = read(nativePluginPath);
 if (!nativePlugin.includes("NSLocalNetworkUsageDescription")) {
-  throw new Error("Seanime Expo plugin is missing its iOS local-network usage description");
+  if (!nativePlugin.includes("withInfoPlist")) {
+    nativePlugin = nativePlugin.replace(
+      'const { withAndroidManifest, withDangerousMod } = require("expo/config-plugins")',
+      'const { withAndroidManifest, withDangerousMod, withInfoPlist } = require("expo/config-plugins")',
+    );
+  }
+  const pluginEntry = "const withSeanimeServerNative = config => {";
+  if (!nativePlugin.includes(pluginEntry)) throw new Error("Could not add iOS local-network permission to Seanime Expo plugin");
+  nativePlugin = nativePlugin.replace(pluginEntry, pluginEntry + `
+    config = withInfoPlist(config, plistConfig => {
+      const plist = plistConfig.modResults;
+      plist.NSLocalNetworkUsageDescription =
+        plist.NSLocalNetworkUsageDescription ??
+        "Seanime Server accepts local connections from Seanime clients on this device.";
+      return plistConfig;
+    });
+`);
+  write(nativePluginPath, nativePlugin);
 }
 
 const profilePath = "app/(app)/(tabs)/(profile)/index.tsx";
