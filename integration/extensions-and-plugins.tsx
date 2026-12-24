@@ -88,6 +88,7 @@ function ExtensionPreferences({ extension, onClose }: { extension: Extension_Ext
 export default function ExtensionsAndPluginsScreen() {
     const [tab, setTab] = React.useState<Tab>("installed")
     const [category, setCategory] = React.useState("all")
+    const [language, setLanguage] = React.useState("all")
     const [search, setSearch] = React.useState("")
     const [marketplaceUrl, setMarketplaceUrl] = React.useState(getStoredString("marketplace-url") ?? "")
     const [showMarketplaceSettings, setShowMarketplaceSettings] = React.useState(false)
@@ -124,7 +125,8 @@ export default function ExtensionsAndPluginsScreen() {
     ], [all.data])
     const installedIds = React.useMemo(() => new Set(installed.map(item => item.ext.id)), [installed])
     const source = tab === "installed" ? installed.map(item => item.ext) : marketplace.data ?? []
-    const filtered = source.filter(ext => (category === "all" || ext.type === category) && (!search.trim() || [ext.name, ext.id, ext.description].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())))).sort((a,b) => a.name.localeCompare(b.name))
+    const languages = Array.from(new Set(source.map(ext => ext.lang?.toLowerCase()).filter((value): value is string => !!value))).sort()
+    const filtered = source.filter(ext => (category === "all" || ext.type === category) && (language === "all" || ext.lang?.toLowerCase() === language) && (!search.trim() || [ext.name, ext.id, ext.description].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())))).sort((a,b) => a.name.localeCompare(b.name))
     const refresh = async () => { await Promise.all([all.refetch(), marketplace.refetch()]) }
 
     const perform = async (id: string, action: () => Promise<unknown>) => {
@@ -154,7 +156,7 @@ export default function ExtensionsAndPluginsScreen() {
             <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 48, gap: 14 }} keyboardShouldPersistTaps="handled">
                 <View className="flex-row gap-2">
                     {(["installed", "marketplace"] as const).map(value => (
-                        <TouchableOpacity key={value} onPress={() => { setTab(value); setCategory("all") }} className={`flex-1 rounded-xl p-3 items-center ${tab === value ? "bg-primary" : "border border-border bg-card"}`}>
+                        <TouchableOpacity key={value} onPress={() => { setTab(value); setCategory("all"); setLanguage("all") }} className={`flex-1 rounded-xl p-3 items-center ${tab === value ? "bg-primary" : "border border-border bg-card"}`}>
                             <Text className={tab === value ? "font-semibold text-primary-foreground" : "font-semibold text-foreground"}>{value === "installed" ? "Installed" : "Marketplace"}</Text>
                         </TouchableOpacity>
                     ))}
@@ -171,6 +173,15 @@ export default function ExtensionsAndPluginsScreen() {
                         </TouchableOpacity>
                     ))}
                 </ScrollView>
+                {languages.length ? (
+                    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+                        {[["all", "All languages"], ...languages.map(value => [value, value.toUpperCase()])].map(([value, label]) => (
+                            <TouchableOpacity key={value} onPress={() => setLanguage(value)} className={`rounded-full border px-3 py-2 ${language === value ? "border-primary bg-primary/10" : "border-border"}`}>
+                                <Text className={language === value ? "text-primary" : "text-muted-foreground"}>{label}</Text>
+                            </TouchableOpacity>
+                        ))}
+                    </ScrollView>
+                ) : null}
 
                 <View className="rounded-xl border border-border p-4 gap-3">
                     <Text className="text-sm font-semibold text-foreground">Install from manifest or repository</Text>
