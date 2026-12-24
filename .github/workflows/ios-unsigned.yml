@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   build-ios:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 90
     steps:
       - name: Cancel older queued iOS builds
@@ -64,6 +64,17 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Select Xcode 26.6 (Swift 6.2)
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.6.app/Contents/Developer
+          xcodebuild -version
+          swift --version
+
+      - name: Validate integration patch scripts
+        run: |
+          node --check scripts/patch-seanime-mobile.mjs
+          node --check scripts/patch-tenji.mjs
+
       - name: Install gomobile
         run: |
           go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20260602190626-68735029466e
@@ -87,6 +98,17 @@ jobs:
       - name: Patch graceful embedded server shutdown
         run: node scripts/patch-seanime-mobile.mjs work/seanime work/server-mobile
 
+      - name: Prepare and verify Tenji integration
+        run: |
+          set -euo pipefail
+          mkdir -p work/tenji/modules
+          cp -R work/server-mobile/modules/seanime-server work/tenji/modules/seanime-server
+          cp work/server-mobile/plugins/withSeanimeServerNative.js work/tenji/plugins/withSeanimeServerNative.js
+          mkdir -p "work/tenji/app/(app)/(tabs)/(profile)"
+          cp integration/embedded-server.tsx "work/tenji/app/(app)/(tabs)/(profile)/embedded-server.tsx"
+          cp integration/extensions-and-plugins.tsx "work/tenji/app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx"
+          node scripts/patch-tenji.mjs work/tenji
+
       - name: Build native SeanimeCore framework
         working-directory: work/seanime
         timeout-minutes: 35
@@ -102,18 +124,11 @@ jobs:
           test -d "$GITHUB_WORKSPACE/work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework"
 
 
-      - name: Inject native server module into Tenji
+      - name: Attach built native framework to Tenji
         run: |
           set -euo pipefail
-          mkdir -p work/tenji/modules
-          cp -R work/server-mobile/modules/seanime-server work/tenji/modules/seanime-server
           mkdir -p work/tenji/native-artifacts/ios
           cp -R work/server-mobile/native-artifacts/ios/SeanimeCore.xcframework work/tenji/native-artifacts/ios/
-          cp work/server-mobile/plugins/withSeanimeServerNative.js work/tenji/plugins/withSeanimeServerNative.js
-          mkdir -p "work/tenji/app/(app)/(tabs)/(profile)"
-          cp integration/embedded-server.tsx "work/tenji/app/(app)/(tabs)/(profile)/embedded-server.tsx"
-          cp integration/extensions-and-plugins.tsx "work/tenji/app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx"
-          node scripts/patch-tenji.mjs work/tenji
 
       - name: Install Tenji dependencies and generate iOS project
         working-directory: work/tenji
