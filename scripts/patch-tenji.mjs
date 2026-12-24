@@ -56,6 +56,7 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
 let wrapper = read(wrapperPath);
+wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, View } from "react-native"');
 if (!wrapper.includes('from "seanime-server"')) {
   wrapper = wrapper.replace(
     'import { ApiLoaders } from "@/api/components/api-loaders"',
@@ -65,31 +66,37 @@ if (!wrapper.includes('from "seanime-server"')) {
 const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
 const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(");
 if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries");
-const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
+const serverUrlWrapper = \`export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
     const serverUrl = useServerUrl()
     const setServerUrl = useSetServerUrl()
     const pathname = usePathname()
+    const [isProvisioning, setIsProvisioning] = React.useState(!serverUrl)
 
     React.useEffect(() => {
         let cancelled = false
         async function checkServerUrl() {
             if (serverUrl) {
+                setIsProvisioning(false)
                 if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
                 return
             }
 
-            // First launch: provision the on-device Seanime server automatically.
+            setIsProvisioning(true)
             try {
                 const current = await getStatus()
                 const status = current.isRunning
                     ? current
                     : await startServer({ port: 43211 })
                 if (cancelled) return
-                await setServerUrl(status.url || "http://127.0.0.1:43211")\n                if (!cancelled) {\n                    setIsProvisioning(false)\n                    router.replace("/(app)/(tabs)/(library)")\n                }
+                await setServerUrl(status.url || "http://127.0.0.1:43211")
+                if (!cancelled) {
+                    setIsProvisioning(false)
+                    router.replace("/(app)/(tabs)/(library)")
+                }
             } catch {
-                // If the native bridge is unavailable, retain the original manual URL setup.
-                if (!cancelled && pathname !== "/set-server-url") {
-                    router.replace("/(out)/set-server-url")
+                if (!cancelled) {
+                    setIsProvisioning(false)
+                    if (pathname !== "/set-server-url") router.replace("/(out)/set-server-url")
                 }
             }
         }
@@ -98,10 +105,16 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
         return () => { cancelled = true }
     }, [serverUrl, pathname, setServerUrl])
 
-    return <>{children}</>
+    return isProvisioning ? (
+        <View className="flex-1 items-center justify-center bg-background gap-4">
+            <ActivityIndicator size="large" />
+            <Text className="text-base text-foreground">Preparing your embedded Seanime server…</Text>
+            <Text className="text-sm text-muted-foreground">This only needs to happen on first launch.</Text>
+        </View>
+    ) : <>{children}</>
 }
 
-`;
+\`;
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
 write(wrapperPath, wrapper);
 \nconsole.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated.");
