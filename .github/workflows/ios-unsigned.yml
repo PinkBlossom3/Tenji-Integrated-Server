@@ -112,6 +112,7 @@ jobs:
           cp work/server-mobile/plugins/withSeanimeServerNative.js work/tenji/plugins/withSeanimeServerNative.js
           mkdir -p "work/tenji/app/(app)/(tabs)/(profile)"
           cp integration/embedded-server.tsx "work/tenji/app/(app)/(tabs)/(profile)/embedded-server.tsx"
+          cp integration/extensions-and-plugins.tsx "work/tenji/app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx"
           node scripts/patch-tenji.mjs work/tenji
 
       - name: Install Tenji dependencies and generate iOS project
