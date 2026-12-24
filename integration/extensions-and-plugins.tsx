@@ -91,6 +91,7 @@ export default function ExtensionsAndPluginsScreen() {
     const [language, setLanguage] = React.useState("all")
     const [search, setSearch] = React.useState("")
     const [marketplaceUrl, setMarketplaceUrl] = React.useState(getStoredString("marketplace-url") ?? "")
+    const [marketplaceUrlDraft, setMarketplaceUrlDraft] = React.useState(getStoredString("marketplace-url") ?? "")
     const [showMarketplaceSettings, setShowMarketplaceSettings] = React.useState(false)
     const [manifestUrl, setManifestUrl] = React.useState("")
     const [manifestPreview, setManifestPreview] = React.useState<Extension_Extension | null>(null)
@@ -163,7 +164,7 @@ export default function ExtensionsAndPluginsScreen() {
                 </View>
                 <View className="flex-row gap-2">
                     <TextInput value={search} onChangeText={setSearch} placeholder="Search extensions and plugins…" placeholderTextColor="#888" autoCapitalize="none" className="flex-1 rounded-xl border border-border bg-card px-3 py-3 text-foreground" />
-                    <TouchableOpacity onPress={() => setShowMarketplaceSettings(true)} className="rounded-xl border border-border px-3 justify-center"><Text className="text-foreground">URL</Text></TouchableOpacity>
+                    <TouchableOpacity onPress={() => { setMarketplaceUrlDraft(marketplaceUrl); setShowMarketplaceSettings(true) }} className="rounded-xl border border-border px-3 justify-center"><Text className="text-foreground">URL</Text></TouchableOpacity>
                     <TouchableOpacity onPress={() => void refresh()} className="rounded-xl border border-border px-3 justify-center"><Text className="text-foreground">↻</Text></TouchableOpacity>
                 </View>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
@@ -311,10 +312,10 @@ export default function ExtensionsAndPluginsScreen() {
                     <View className="rounded-2xl border border-border bg-background p-5 gap-4">
                         <Text className="text-lg font-bold text-foreground">Marketplace settings</Text>
                         <Text className="text-sm text-muted-foreground">Set a custom marketplace registry URL. Leave blank to use Seanime's default marketplace.</Text>
-                        <TextInput value={marketplaceUrl} onChangeText={setMarketplaceUrl} placeholder="https://…/marketplace.json" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
+                        <TextInput value={marketplaceUrlDraft} onChangeText={setMarketplaceUrlDraft} placeholder="https://…/marketplace.json" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
                         <View className="flex-row gap-2">
-                            <TouchableOpacity onPress={() => { removeStoredKey("marketplace-url"); setMarketplaceUrl(""); setShowMarketplaceSettings(false); setTimeout(() => void marketplace.refetch(), 100) }} className="flex-1 rounded-xl border border-border p-3 items-center"><Text className="text-foreground">Reset</Text></TouchableOpacity>
-                            <TouchableOpacity onPress={() => { const value = marketplaceUrl.trim(); if (value) { try { const parsed = new URL(value); if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Use an HTTP or HTTPS URL"); } catch { toast.error("Enter a valid HTTP or HTTPS marketplace URL."); return } } if (value) setStoredString("marketplace-url", value); else removeStoredKey("marketplace-url"); setMarketplaceUrl(value); setShowMarketplaceSettings(false); void marketplace.refetch() }} className="flex-1 rounded-xl bg-primary p-3 items-center"><Text className="font-semibold text-primary-foreground">Save</Text></TouchableOpacity>
+                            <TouchableOpacity onPress={() => { removeStoredKey("marketplace-url"); setMarketplaceUrl(""); setMarketplaceUrlDraft(""); setShowMarketplaceSettings(false); setTimeout(() => void marketplace.refetch(), 100) }} className="flex-1 rounded-xl border border-border p-3 items-center"><Text className="text-foreground">Reset</Text></TouchableOpacity>
+                            <TouchableOpacity onPress={() => { const value = marketplaceUrlDraft.trim(); if (value) { try { const parsed = new URL(value); if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error("Use an HTTP or HTTPS URL"); } catch { toast.error("Enter a valid HTTP or HTTPS marketplace URL."); return } } if (value) setStoredString("marketplace-url", value); else removeStoredKey("marketplace-url"); setMarketplaceUrl(value); setMarketplaceUrlDraft(value); setShowMarketplaceSettings(false); void marketplace.refetch() }} className="flex-1 rounded-xl bg-primary p-3 items-center"><Text className="font-semibold text-primary-foreground">Save</Text></TouchableOpacity>
                         </View>
                     </View>
                 </View>
