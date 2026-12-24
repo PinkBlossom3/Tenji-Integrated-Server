@@ -135,4 +135,5 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
 `;
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
 write(wrapperPath, wrapper);
-\nconsole.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated.");
+
+console.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated.");
