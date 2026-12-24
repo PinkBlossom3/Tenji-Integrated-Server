@@ -92,6 +92,7 @@ export default function ExtensionsAndPluginsScreen() {
     const [manifestUrl, setManifestUrl] = React.useState("")
     const [manifestPreview, setManifestPreview] = React.useState<Extension_Extension | null>(null)
     const [repositoryUrl, setRepositoryUrl] = React.useState("")
+    const [repositoryPreview, setRepositoryPreview] = React.useState<Extension_Extension[]>([])
     const [preferencesExtension, setPreferencesExtension] = React.useState<Extension_Extension | null>(null)
 
     const all = useGetAllExtensions(false)
@@ -182,9 +183,18 @@ export default function ExtensionsAndPluginsScreen() {
                         </View>
                     ) : null}
                     <TextInput value={repositoryUrl} onChangeText={setRepositoryUrl} placeholder="Repository URL (JSON)" placeholderTextColor="#888" autoCapitalize="none" className="rounded-xl border border-border bg-card p-3 text-foreground" />
-                    <TouchableOpacity disabled={!repositoryUrl.trim() || installRepository.isPending} onPress={() => void installRepository.mutateAsync({ repositoryUri: repositoryUrl.trim(), install: true }).then(refresh).catch(error => toast.error(error instanceof Error ? error.message : "Repository import failed"))} className="rounded-xl border border-border p-3 items-center">
-                        <Text className="text-foreground">Import and install repository</Text>
+                    <TouchableOpacity disabled={!repositoryUrl.trim() || installRepository.isPending} onPress={() => installRepository.mutate({ repositoryUri: repositoryUrl.trim(), install: false }, { onSuccess: data => setRepositoryPreview(data?.extensions ?? []), onError: error => toast.error(error.message) })} className="rounded-xl border border-border p-3 items-center">
+                        <Text className="text-foreground">{installRepository.isPending ? "Loading repository…" : "Preview repository"}</Text>
                     </TouchableOpacity>
+                    {repositoryPreview.length ? (
+                        <View className="gap-2">
+                            <Text className="text-sm font-semibold text-foreground">{repositoryPreview.length} extensions found</Text>
+                            {repositoryPreview.map(ext => <Text key={ext.id} className="text-xs text-muted-foreground">{ext.name} · {ext.type} · v{ext.version}</Text>)}
+                            <TouchableOpacity disabled={installRepository.isPending} onPress={() => installRepository.mutate({ repositoryUri: repositoryUrl.trim(), install: true }, { onSuccess: async () => { toast.success("Repository extensions installed"); setRepositoryPreview([]); await refresh() }, onError: error => toast.error(error.message) })} className="rounded-xl bg-primary p-3 items-center">
+                                <Text className="font-semibold text-primary-foreground">Install all from repository</Text>
+                            </TouchableOpacity>
+                        </View>
+                    ) : null}
                 </View>
 
                 {tab === "installed" && all.data?.hasUpdate?.length ? (
