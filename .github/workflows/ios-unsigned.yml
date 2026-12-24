@@ -6,6 +6,10 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/ios-unsigned.yml"
+      - "scripts/patch-tenji.mjs"
+      - "scripts/patch-seanime-mobile.mjs"
+      - "scripts/patch-expo-modules-jsi.mjs"
+      - "integration/**"
 
 permissions:
   contents: read
