@@ -166,4 +166,23 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
 write(wrapperPath, wrapper);
 
-console.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated.");
+const finalProfile = read(profilePath);
+const finalLayout = read(layoutPath);
+const finalNativePlugin = read(nativePluginPath);
+const finalWrapper = read(wrapperPath);
+const finalPackage = JSON.parse(fs.readFileSync(pkgPath, "utf8"));
+const verification = [
+  [finalPackage.dependencies?.["seanime-server"] === "file:modules/seanime-server", "Local Seanime module dependency"],
+  [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS local networking permission"],
+  [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
+  [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
+  [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
+  [finalWrapper.includes("serverStatus.serverReady === true"), "Backend initialization readiness check"],
+  [finalWrapper.includes("Retry server startup"), "First-launch retry screen"],
+  [finalWrapper.includes("setShowExternalSetup(true)"), "External server setup fallback"],
+];
+for (const [passed, name] of verification) {
+  if (!passed) throw new Error("Integration verification failed: " + name);
+}
+
+console.log("Embedded server module, automatic first-launch provisioning, Settings status page, route, and Expo plugin integrated and verified.");
