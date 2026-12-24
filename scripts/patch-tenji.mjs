@@ -94,14 +94,18 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
                 let ready = false
                 for (let attempt = 0; attempt < 40; attempt++) {
                     if (cancelled) return
+                    const controller = new AbortController()
+                    const timeout = setTimeout(() => controller.abort(), 4000)
                     try {
-                        const response = await fetch(localUrl + "/api/v1/status")
+                        const response = await fetch(localUrl + "/api/v1/status", { signal: controller.signal })
                         if (response.ok) {
                             ready = true
                             break
                         }
                     } catch {
                         // The native server process may be running before Echo is ready.
+                    } finally {
+                        clearTimeout(timeout)
                     }
                     await new Promise(resolve => setTimeout(resolve, 500))
                 }
