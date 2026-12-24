@@ -30,7 +30,7 @@ if (!nativePlugin.includes("withInfoPlist")) {
   );
 }
 if (!nativePlugin.includes("withInfoPlist")) throw new Error("Seanime Expo plugin does not expose withInfoPlist");
-const plistReturn = nativePlugin.match(/([ \\t]*)return plistConfig;?/);
+const plistReturn = nativePlugin.match(/([ \t]*)return plistConfig;?/);
 if (!plistReturn) throw new Error("Could not locate Expo Info.plist callback return");
 const plistIndent = plistReturn[1];
 const plistAdditions = [];
@@ -41,7 +41,7 @@ if (!nativePlugin.includes("NSAllowsLocalNetworking")) {
   plistAdditions.push(`${plistIndent}plist.NSAppTransportSecurity = { ...(plist.NSAppTransportSecurity ?? {}), NSAllowsLocalNetworking: true };`);
 }
 if (plistAdditions.length) {
-  nativePlugin = nativePlugin.replace(plistReturn[0], plistAdditions.join("\\n") + "\\n" + plistIndent + "return plistConfig;");
+  nativePlugin = nativePlugin.replace(plistReturn[0], plistAdditions.join("\n") + "\n" + plistIndent + "return plistConfig;");
   write(nativePluginPath, nativePlugin);
 }
 
