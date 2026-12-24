@@ -202,6 +202,7 @@ const verification = [
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
   [finalExtensions.includes('["plugin", "Plugins"]'), "Plugin marketplace category"],
+  [finalExtensions.includes("All languages"), "Marketplace language filtering"],
   [finalExtensions.includes("useGrantPluginPermissions"), "Plugin permission approval flow"],
   [finalExtensions.includes("useGetMarketplaceExtensions"), "Seanime marketplace API integration"],
   [finalExtensions.includes("useGetExtensionUserConfig"), "Extension preferences support"],
