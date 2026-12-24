@@ -243,6 +243,12 @@ export default function ExtensionsAndPluginsScreen() {
                 ) : null}
 
                 {(all.isLoading || marketplace.isLoading) ? <ActivityIndicator /> : null}
+                {tab === "installed" && all.isError ? (
+                    <Text className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{all.error instanceof Error ? all.error.message : "Could not load installed extensions."}</Text>
+                ) : null}
+                {tab === "marketplace" && marketplace.isError ? (
+                    <Text className="rounded-xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">{marketplace.error instanceof Error ? marketplace.error.message : "Could not load the marketplace."}</Text>
+                ) : null}
                 {filtered.map(ext => {
                     const record = installed.find(item => item.ext.id === ext.id)
                     const invalid = record?.invalid
