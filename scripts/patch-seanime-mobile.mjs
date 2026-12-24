@@ -11,11 +11,14 @@ let go = fs.readFileSync(goPath, "utf8")
 // serve Tenji's existing torrent-streaming workflow.
 const coreApp = fs.readFileSync(path.join(backend, "internal/core/app.go"), "utf8")
 const torrentHandlers = fs.readFileSync(path.join(backend, "internal/handlers/torrentstream.go"), "utf8")
+const torrentRoutes = fs.readFileSync(path.join(backend, "internal/handlers/routes.go"), "utf8")
 const torrentRuntime = fs.readFileSync(path.join(backend, "internal/torrentstream/repository.go"), "utf8")
 const torrentStreamFiles = fs.readdirSync(path.join(backend, "internal/torrentstream"))
 if (!coreApp.includes('"seanime/internal/torrentstream"') ||
     !coreApp.includes("TorrentstreamRepository") ||
-    !torrentHandlers.includes("/torrentstream") ||
+    !torrentHandlers.includes("HandleTorrentstreamServeStream") ||
+    !torrentRoutes.includes('"/torrentstream/start"') ||
+    !torrentRoutes.includes('"/torrentstream/stream/*"') ||
     !torrentRuntime.includes("InitModules") ||
     !torrentStreamFiles.includes("stream.go") ||
     !go.includes("core.NewApp(") ||
