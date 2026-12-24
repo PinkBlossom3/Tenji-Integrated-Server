@@ -7,6 +7,22 @@ const mobileRepo = path.resolve(process.argv[3] || "work/server-mobile")
 const goPath = path.join(backend, "mobile/mobile.go")
 let go = fs.readFileSync(goPath, "utf8")
 
+// Guard against accidentally embedding a trimmed server build that cannot
+// serve Tenji's existing torrent-streaming workflow.
+const coreApp = fs.readFileSync(path.join(backend, "internal/core/app.go"), "utf8")
+const torrentHandlers = fs.readFileSync(path.join(backend, "internal/handlers/torrentstream.go"), "utf8")
+const torrentRuntime = fs.readFileSync(path.join(backend, "internal/torrentstream/repository.go"), "utf8")
+const torrentStreamFiles = fs.readdirSync(path.join(backend, "internal/torrentstream"))
+if (!coreApp.includes('"seanime/internal/torrentstream"') ||
+    !coreApp.includes("TorrentstreamRepository") ||
+    !torrentHandlers.includes("/torrentstream") ||
+    !torrentRuntime.includes("InitModules") ||
+    !torrentStreamFiles.includes("stream.go") ||
+    !go.includes("core.NewApp(") ||
+    !go.includes("handlers.InitRoutes(")) {
+    throw new Error("The embedded Seanime backend is missing required torrent-streaming runtime components")
+}
+
 if (!go.includes("func StopServer()")) {
     go = go.replace('import (\n\t"embed"', 'import (\n\t"context"\n\t"embed"')
     go = go.replace('\t"strconv"\n)', '\t"strconv"\n\t"sync"\n\t"time"\n)')
