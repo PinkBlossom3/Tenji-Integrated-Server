@@ -125,6 +125,7 @@ export default function ExtensionsAndPluginsScreen() {
         ...(all.data?.invalidUserConfigExtensions ?? []).map(item => ({ ext: item.extension, disabled: false, invalid: item })),
     ], [all.data])
     const installedIds = React.useMemo(() => new Set(installed.map(item => item.ext.id)), [installed])
+    const safeUpdates = (all.data?.hasUpdate ?? []).filter(update => !all.data?.unsafeExtensions?.[update.extensionID])
     const source = tab === "installed" ? installed.map(item => item.ext) : marketplace.data ?? []
     const languages = Array.from(new Set(source.map(ext => ext.lang?.toLowerCase()).filter((value): value is string => !!value))).sort()
     const filtered = source.filter(ext => (category === "all" || ext.type === category) && (language === "all" || ext.lang?.toLowerCase() === language) && (!search.trim() || [ext.name, ext.id, ext.description].some(v => v?.toLowerCase().includes(search.trim().toLowerCase())))).sort((a,b) => a.name.localeCompare(b.name))
@@ -219,9 +220,9 @@ export default function ExtensionsAndPluginsScreen() {
                         <Text className="text-foreground">{all.isFetching ? "Checking for updates…" : "Check for updates"}</Text>
                     </TouchableOpacity>
                 ) : null}
-                {tab === "installed" && all.data?.hasUpdate?.length ? (
-                    <TouchableOpacity disabled={!!busyId} onPress={() => void perform("updates", async () => { for (const update of all.data?.hasUpdate ?? []) { if (!all.data?.unsafeExtensions?.[update.extensionID]) await install.mutateAsync({ manifestUri: update.manifestURI }) } })} className="rounded-xl bg-primary/10 border border-primary/30 p-3 items-center">
-                        <Text className="font-semibold text-primary">Update all safe extensions ({all.data.hasUpdate.length})</Text>
+                {tab === "installed" && safeUpdates.length ? (
+                    <TouchableOpacity disabled={!!busyId} onPress={() => void perform("updates", async () => { for (const update of safeUpdates) await install.mutateAsync({ manifestUri: update.manifestURI }) })} className="rounded-xl bg-primary/10 border border-primary/30 p-3 items-center">
+                        <Text className="font-semibold text-primary">Update all safe extensions ({safeUpdates.length})</Text>
                     </TouchableOpacity>
                 ) : null}
                 {tab === "installed" ? (
