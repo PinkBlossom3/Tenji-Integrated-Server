@@ -105,6 +105,25 @@ func StopServer() {
     for (const required of ["func StopServer()", "serverState.generation", "echoApp.Shutdown", "app.Cleanup()", 'reportFailure("server stopped")']) {
         if (!go.includes(required)) throw new Error("Go shutdown patch is incomplete: " + required)
     }
+    // Retain the partially initialized app so panic recovery can release it
+    // when startup fails before the app is published to StopServer.
+    const goroutineAnchor = "go func() {\n\t\tdefer func() {"
+    if (!go.includes("var app *core.App")) {
+        if (!go.includes(goroutineAnchor)) throw new Error("Could not locate mobile startup goroutine for panic cleanup")
+        go = go.replace(goroutineAnchor, "go func() {\n        var app *core.App\n\t\tdefer func() {")
+    }
+    const recoverAnchor = "if r := recover(); r != nil {\n\t\t\t\twriteCrashReport(\"panic\","
+    const recoverReplacement = "if r := recover(); r != nil {\n                if app != nil {\n                    serverState.Lock()\n                    published := serverState.app == app\n                    serverState.Unlock()\n                    if !published {\n                        app.Cleanup()\n                    }\n                }\n\t\t\t\twriteCrashReport(\"panic\","
+    if (!go.includes("if !published {")) {
+        if (!go.includes(recoverAnchor)) throw new Error("Could not locate panic recovery handler for app cleanup")
+        go = go.replace(recoverAnchor, recoverReplacement)
+    }
+    if (go.includes("app := core.NewApp(")) {
+        go = go.replace("app := core.NewApp(", "app = core.NewApp(")
+    }
+    for (const required of ["var app *core.App", "if !published {", "app = core.NewApp("]) {
+        if (!go.includes(required)) throw new Error("Go panic cleanup patch is incomplete: " + required)
+    }
     fs.writeFileSync(goPath, go)
 }
 
