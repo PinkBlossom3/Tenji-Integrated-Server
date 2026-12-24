@@ -105,7 +105,7 @@ const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { child
 
         void checkServerUrl()
         return () => { cancelled = true }
-    }, [serverUrl, pathname, setServerUrl])
+    }, [serverUrl, setServerUrl])
 
     return isProvisioning ? (
         <View className="flex-1 items-center justify-center bg-background gap-4">
