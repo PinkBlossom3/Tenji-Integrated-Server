@@ -94,7 +94,7 @@ let swift = fs.readFileSync(swiftPath, "utf8")
 const listenerStateAnchor = "  private static var serverStarted = false"
 if (!swift.includes("failureListenerStarted")) {
     if (!swift.includes(listenerStateAnchor)) throw new Error("Could not locate Swift server state")
-    swift = swift.replace(listenerStateAnchor, listenerStateAnchor + "\\n  private static var failureListenerStarted = false")
+    swift = swift.replace(listenerStateAnchor, listenerStateAnchor + "\n  private static var failureListenerStarted = false")
 }
 const listenerStartAnchor = `        MobileEnableCrashRecording(crashDirURL.path)
         MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)
