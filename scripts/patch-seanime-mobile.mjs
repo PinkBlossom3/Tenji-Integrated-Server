@@ -206,59 +206,6 @@ func logMobileStage(dataDir, stage string) {
   fs.writeFileSync(goPath, mobile)
 }
 
-// Instrument inside core.NewApp as well as around the gomobile call. A crash
-// inside a constructor otherwise leaves only "calling core.NewApp" in the log.
-const appPath = path.join(backend, "internal/core/app.go")
-let appSource = fs.readFileSync(appPath, "utf8")
-if (!appSource.includes("tenjiStartupTrace")) {
-  if (!appSource.includes('"time"')) {
-    appSource = appSource.replace('"sync/atomic"\n', '"sync/atomic"\n\t"time"\n')
-  }
-  const newAppAnchor = "func NewApp(configOpts *ConfigOptions, selfupdater *updater.SelfUpdater) *App {"
-  if (!appSource.includes(newAppAnchor)) throw new Error("Could not locate core.NewApp for detailed startup tracing")
-  const traceSetup = newAppAnchor + `
-\n\ttraceDir := filepath.Join(configOpts.Flags.DataDir, "Tenji-Logs")
-\n\t_ = os.MkdirAll(traceDir, 0700)
-\n\ttenjiStartupTrace := func(stage string) {
-\n\t\tf, err := os.OpenFile(filepath.Join(traceDir, "go-startup.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
-\n\t\tif err != nil { return }
-\n\t\t_, _ = f.WriteString(time.Now().UTC().Format(time.RFC3339Nano) + " core.NewApp: " + stage + "\\n")
-\n\t\t_ = f.Sync()
-\n\t\t_ = f.Close()
-\n\t}
-\n\ttenjiStartupTrace("entered")
-`
-  appSource = appSource.replace(newAppAnchor, traceSetup)
-  const stages = [
-    ["cfg, err := NewConfig(configOpts, logger)", "tenjiStartupTrace(\"initializing config\")\n\tcfg, err := NewConfig(configOpts, logger)"],
-    ["database, err := db.NewDatabase(cfg.Data.AppDataDir, cfg.Database.Name, logger)", "tenjiStartupTrace(\"initializing database\")\n\tdatabase, err := db.NewDatabase(cfg.Data.AppDataDir, cfg.Database.Name, logger)"],
-    ["fileCacher, err := filecache.NewCacher(cfg.Cache.Dir)", "tenjiStartupTrace(\"initializing file cache\")\n\tfileCacher, err := filecache.NewCacher(cfg.Cache.Dir)"],
-    ["localManager, err := local.NewManager(&local.NewManagerOptions{", "tenjiStartupTrace(\"initializing local manager\")\n\tlocalManager, err := local.NewManager(&local.NewManagerOptions{"],
-    ["offlinePlatform, err := offline_platform.NewOfflinePlatform(localManager, anilistCWRef, logger)", "tenjiStartupTrace(\"initializing offline platform\")\n\tofflinePlatform, err := offline_platform.NewOfflinePlatform(localManager, anilistCWRef, logger)"],
-    ["simulatedPlatform, err := simulated_platform.NewSimulatedPlatform(localManager, anilistCWRef, extensionBankRef, logger, database)", "tenjiStartupTrace(\"initializing simulated platform\")\n\tsimulatedPlatform, err := simulated_platform.NewSimulatedPlatform(localManager, anilistCWRef, extensionBankRef, logger, database)"],
-    ["app = &App{", "tenjiStartupTrace(\"constructing App state\")\n\tapp = &App{"],
-    ["plugin.GlobalAppContext.SetModulesPartial(plugin.AppContextModules{\n\t\tPromptManager:", "tenjiStartupTrace(\"App state constructed; wiring plugin context\")\n\tplugin.GlobalAppContext.SetModulesPartial(plugin.AppContextModules{\n\t\tPromptManager:"],
-    ["app.SyncSecurityConfig()", "tenjiStartupTrace(\"syncing security config\")\n\tapp.SyncSecurityConfig()"],
-    ["app.runMigrations()", "tenjiStartupTrace(\"running database migrations\")\n\tapp.runMigrations()"],
-    ["app.initModulesOnce()", "tenjiStartupTrace(\"initializing persistent modules\")\n\tapp.initModulesOnce()"],
-    ["app.InitOrRefreshModules()", "tenjiStartupTrace(\"initializing settings modules\")\n\tapp.InitOrRefreshModules()"],
-    ["LoadCustomSourceExtensions(extensionRepository)", "tenjiStartupTrace(\"loading custom source extensions\")\n\tLoadCustomSourceExtensions(extensionRepository)"],
-    ["app.InitOrRefreshAnilistData()", "tenjiStartupTrace(\"initializing AniList data\")\n\tapp.InitOrRefreshAnilistData()"],
-    ["app.InitOrRefreshMediastreamSettings()", "tenjiStartupTrace(\"initializing media stream settings\")\n\tapp.InitOrRefreshMediastreamSettings()"],
-    ["app.InitOrRefreshTorrentstreamSettings()", "tenjiStartupTrace(\"initializing torrent stream settings\")\n\tapp.InitOrRefreshTorrentstreamSettings()"],
-    ["app.InitOrRefreshDummyDebridSettings()", "tenjiStartupTrace(\"initializing dummy debrid settings\")\n\tapp.InitOrRefreshDummyDebridSettings()"],
-    ["app.InitOrRefreshDebridSettings()", "tenjiStartupTrace(\"initializing debrid settings\")\n\tapp.InitOrRefreshDebridSettings()"],
-    ["app.performActionsOnce()", "tenjiStartupTrace(\"running startup actions\")\n\tapp.performActionsOnce()"],
-    ["\treturn app\n}", "\ttenjiStartupTrace(\"NewApp complete\")\n\treturn app\n}"]
-  ]
-  for (const [before, after] of stages) {
-    if (appSource.includes(after)) continue
-    if (!appSource.includes(before)) throw new Error("Could not instrument core startup stage: " + before)
-    appSource = appSource.replace(before, after)
-  }
-  fs.writeFileSync(appPath, appSource)
-}
-
 const swiftPath = path.join(mobileRepo, "modules/seanime-server/ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
 const listenerStateAnchor = "  private static var serverStarted = false"
