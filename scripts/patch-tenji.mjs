@@ -119,7 +119,7 @@ const serverUrlWrapper = [
 ].join("\n")
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd)
 write(wrapperPath, wrapper);
-const offlineFallbackAnchor = "    const effectiveStatus = _serverStatus || cachedStatus\\n    const requiresServerAuth = !!effectiveStatus?.serverHasPassword"
+const offlineFallbackAnchor = "    const effectiveStatus = _serverStatus || cachedStatus\n    const requiresServerAuth = !!effectiveStatus?.serverHasPassword"
 if (!wrapper.includes("isEmbeddedServerUrl")) {
   if (!wrapper.includes(offlineFallbackAnchor)) throw new Error("Could not locate offline server fallback insertion point")
   wrapper = wrapper.replace(offlineFallbackAnchor, `    const effectiveStatus = _serverStatus || cachedStatus
