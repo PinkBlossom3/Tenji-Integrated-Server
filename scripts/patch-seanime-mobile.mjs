@@ -157,10 +157,15 @@ fs.writeFileSync(crashPath, crash)
 // pinpoints the exact initialization call that was active if the app dies.
 let mobile = fs.readFileSync(goPath, "utf8")
 if (!mobile.includes("func logMobileStage(")) {
-  mobile = mobile.replace(
-    '"os"\n\t"runtime/debug"',
-    '"os"\n\t"path/filepath"\n\t"runtime/debug"\n\t"time"'
-  )
+  if (!mobile.includes('"path/filepath"')) {
+    mobile = mobile.replace(
+      '"os"\n\t"runtime/debug"',
+      '"os"\n\t"path/filepath"\n\t"runtime/debug"'
+    )
+  }
+  if (!mobile.includes('"time"')) {
+    mobile = mobile.replace('"strconv"\n)', '"strconv"\n\t"time"\n)')
+  }
   const embedAnchor = "//go:embed all:web\nvar WebFS embed.FS"
   if (!mobile.includes(embedAnchor)) throw new Error("Could not locate Go startup trace insertion point")
   mobile = mobile.replace(embedAnchor, embedAnchor + `
