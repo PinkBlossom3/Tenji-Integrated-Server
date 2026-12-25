@@ -128,6 +128,8 @@ if (!plugin.includes("UIFileSharingEnabled")) {
         // Make Documents/Tenji-Logs browsable in the iOS Files app.
         plist.UIFileSharingEnabled = true
         plist.LSSupportsOpeningDocumentsInPlace = true`)
+  // Remove Android wake-lock / foreground-service permissions as well.
+  plugin = plugin.replace(/^\s*checkPerm\(manifest, "android\.permission\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK)"\)\n/gm, "")
   fs.writeFileSync(pluginPath, plugin)
 }
 
