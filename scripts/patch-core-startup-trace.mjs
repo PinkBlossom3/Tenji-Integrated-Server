@@ -34,10 +34,10 @@ if (!source.includes("tenjiStartupTrace")) {
     if (source.includes('tenjiStartupTrace("' + label + '")')) return
     const index = source.indexOf(line)
     if (index < 0) throw new Error("Missing core startup point: " + line)
-    const lineStart = source.lastIndexOf("\\n", index) + 1
+    const lineStart = source.lastIndexOf("\n", index) + 1
     const indent = source.slice(lineStart, index)
-    if (!/^\\s*$/.test(indent)) throw new Error("Unexpected indentation at core startup point: " + line)
-    const trace = indent + 'tenjiStartupTrace("' + label + '")\\n'
+    if (!/^\s*$/.test(indent)) throw new Error("Unexpected indentation at core startup point: " + line)
+    const trace = indent + 'tenjiStartupTrace("' + label + '")\n'
     source = source.slice(0, lineStart) + trace + source.slice(lineStart)
   }
   const addAfter = (line, label) => {
