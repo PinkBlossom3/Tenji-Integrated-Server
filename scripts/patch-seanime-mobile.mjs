@@ -112,7 +112,7 @@ func StopServer() {
         if (!go.includes(goroutineAnchor)) throw new Error("Could not locate mobile startup goroutine for panic cleanup")
         go = go.replace(goroutineAnchor, "go func() {\n        var app *core.App\n\t\tdefer func() {")
     }
-    const recoverAnchor = "if r := recover(); r != nil {\n\t\t\t\twriteCrashReport(\"panic\",
+    const recoverAnchor = "if r := recover(); r != nil {\n\t\t\t\twriteCrashReport(\"panic\","
     if (!go.includes("startup cleanup covers Goexit")) {
         if (!go.includes(recoverAnchor)) throw new Error("Could not locate panic recovery handler")
         const cleanupAnchor = "\n\t\t}()\n\n\t\tif portInUse(port) {"
