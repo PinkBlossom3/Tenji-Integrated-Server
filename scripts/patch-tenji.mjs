@@ -116,7 +116,7 @@ const serverUrlWrapper = [
   "    return <>{children}</>",
   "}",
   "",
-].join("\\n")
+].join("\n")
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd)
 write(wrapperPath, wrapper);
 
