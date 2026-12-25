@@ -128,7 +128,7 @@ func StopServer() {
             "\t\t}()",
             "",
             "\t\tif portInUse(port) {"
-        ].join(\"n\)
+        ].join("\n")
         if (!go.includes(cleanupAnchor)) throw new Error("Could not attach cleanup for fatal Goexit")
         go = go.replace(cleanupAnchor, cleanupCode)
     }
