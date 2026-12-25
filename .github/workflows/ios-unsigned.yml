@@ -12,6 +12,8 @@ on:
       - "scripts/patch-expo-modules-jsi.mjs"
       - "scripts/patch-crash-diagnostics.mjs"
       - "integration/**"
+  pull_request:
+    branches: [main]
 
 permissions:
   contents: read
