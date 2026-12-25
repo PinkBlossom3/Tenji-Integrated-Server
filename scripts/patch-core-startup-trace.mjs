@@ -67,7 +67,59 @@ if (!source.includes("tenjiStartupTrace")) {
   addBefore("app.performActionsOnce()", "running startup actions")
   addBefore("return app", "NewApp complete")
 
+  const fieldAnchor = "\t\tlogoutInProgress atomic.Bool"
+  if (!source.includes("startupTrace func(string)")) {
+    if (!source.includes(fieldAnchor)) throw new Error("Could not add startup trace callback to App")
+    source = source.replace(fieldAnchor, fieldAnchor + "\n\t\tstartupTrace func(string)")
+  }
+  const callbackAnchor = "\n\tplugin.GlobalAppContext.SetModulesPartial(plugin.AppContextModules{\n\t\tPromptManager:"
+  if (!source.includes("app.startupTrace = tenjiStartupTrace")) {
+    if (!source.includes(callbackAnchor)) throw new Error("Could not attach startup trace callback to App")
+    source = source.replace(callbackAnchor, "\n\tapp.startupTrace = tenjiStartupTrace" + callbackAnchor)
+  }
   fs.writeFileSync(appPath, source)
+}
+
+const modulesPath = path.join(backend, "internal/core/modules.go")
+let modulesSource = fs.readFileSync(modulesPath, "utf8")
+if (!modulesSource.includes("func (a *App) traceStartup(")) {
+  const functionAnchor = "func (a *App) initModulesOnce() {"
+  if (!modulesSource.includes(functionAnchor)) throw new Error("Could not locate initModulesOnce")
+  const helper = 'func (a *App) traceStartup(stage string) {\n\tif a.startupTrace != nil { a.startupTrace("initModulesOnce: " + stage) }\n}\n\n'
+  modulesSource = modulesSource.replace(functionAnchor, helper + functionAnchor)
+  const moduleStages = [
+    ["_, _ = util.InitIOSDocumentsDir()", "initialize iOS documents directory"],
+    ["a.DiscordPresence = discordrpc_presence.New", "initialize Discord presence"],
+    ["a.FillerManager = fillermanager.New", "initialize filler manager"],
+    ["a.ContinuityManager = continuity.NewManager", "initialize continuity manager"],
+    ["a.PlaybackManager = playbackmanager.New", "initialize playback manager"],
+    ["a.TorrentRepository = torrent.NewRepository", "initialize torrent repository"],
+    ["availabilitySearch := autoselect.New", "initialize torrent auto-select"],
+    ["episodeAvailability := torrent_availability.NewMonitor", "initialize episode availability monitor"],
+    ["a.MangaDownloader = manga.NewDownloader", "initialize manga downloader"],
+    ["a.VideoCore = videocore.New", "initialize VideoCore"],
+    ["a.MpvCore = mpvcore.New", "initialize MpvCore"],
+    ["a.NativePlayer = nativeplayer.New", "initialize native player"],
+    ["a.MediacoreCoordinator = mediacore.NewCoordinator", "initialize media coordinator"],
+    ["a.MediacoreCoordinator.SetupSharedEffects()", "setup media coordinator effects"],
+    ["a.MediastreamRepository = mediastream.NewRepository", "initialize media stream repository"],
+    ["a.DirectStreamManager = directstream.NewManager", "initialize direct stream manager"],
+    ["a.TorrentstreamRepository = torrentstream.NewRepository", "initialize torrent stream repository"],
+    ["a.DebridClientRepository = debrid_client.NewRepository", "initialize debrid repository"],
+    ["a.AutoDownloader = autodownloader.New", "initialize auto downloader"],
+    ["a.AutoScanner = autoscanner.New", "initialize auto scanner"],
+    ["a.NakamaManager = nakama.NewManager", "initialize Nakama manager"],
+    ["a.PlaylistManager = playlist.NewManager", "initialize playlist manager"],
+    ["a.LibraryExplorer = library_explorer.NewLibraryExplorer", "initialize library explorer"]
+  ]
+  for (const [line, label] of moduleStages) {
+    const needle = "\\n\\t" + line
+    const injected = '\\n\\ta.traceStartup("' + label + '")' + needle
+    if (modulesSource.includes(injected)) continue
+    if (!modulesSource.includes(needle)) throw new Error("Could not instrument module stage: " + line)
+    modulesSource = modulesSource.replace(needle, injected)
+  }
+  fs.writeFileSync(modulesPath, modulesSource)
 }
 
 console.log("Instrumented Seanime core initialization stages.")
