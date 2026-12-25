@@ -123,7 +123,7 @@ let plugin = fs.readFileSync(pluginPath, "utf8")
 const plistAnchor = '        plist.UIBackgroundModes = Array.from(new Set([...currentModes, "audio"]))'
 if (!plugin.includes("UIFileSharingEnabled")) {
   if (!plugin.includes(plistAnchor)) throw new Error("Could not locate iOS Info.plist patch point")
-  plugin = plugin.replace(plistAnchor, plistAnchor + '\n        // Make Documents/Tenji-Logs browsable in the iOS Files app.\n        plist.UIFileSharingEnabled = true\n        plist.LSSupportsOpeningDocumentsInPlace = true')
+  plugin = plugin.replace(plistAnchor, '        // Tenji does not use silent audio or background execution to keep the server alive.\\n        plist.UIBackgroundModes = currentModes.filter(mode => mode !== "audio")\\n        // Make Documents/Tenji-Logs browsable in the iOS Files app.\\n        plist.UIFileSharingEnabled = true\\n        plist.LSSupportsOpeningDocumentsInPlace = true')
   fs.writeFileSync(pluginPath, plugin)
 }
 
