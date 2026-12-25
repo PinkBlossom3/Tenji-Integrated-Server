@@ -8,6 +8,7 @@ on:
       - ".github/workflows/ios-unsigned.yml"
       - "scripts/patch-tenji.mjs"
       - "scripts/patch-seanime-mobile.mjs"
+      - "scripts/patch-core-startup-trace.mjs"
       - "scripts/patch-expo-modules-jsi.mjs"
       - "scripts/patch-crash-diagnostics.mjs"
       - "integration/**"
@@ -108,6 +109,9 @@ jobs:
 
       - name: Patch graceful embedded server shutdown
         run: node scripts/patch-seanime-mobile.mjs work/seanime work/server-mobile
+
+      - name: Instrument Seanime core startup stages
+        run: node scripts/patch-core-startup-trace.mjs work/seanime
 
       - name: Install persistent startup diagnostics
         run: node scripts/patch-crash-diagnostics.mjs work/server-mobile
