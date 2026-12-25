@@ -159,6 +159,19 @@ const listenerStartReplacement = `        startFailureListenerIfNeeded()
           lastError = nil
         }
         lock.unlock()`
+// A repeated start request during initialization must not publish a false
+// "running" state. The first startup owns the transition until Go returns.
+const duplicateStartAnchor = `    } else {
+      setState("running", error: nil)
+    }`
+if (swift.includes(duplicateStartAnchor)) {
+    swift = swift.replace(duplicateStartAnchor, `    } else {
+      appendDiagnosticLog("start ignored; server startup already active")
+    }`)
+} else if (!swift.includes('appendDiagnosticLog("start ignored; server startup already active")')) {
+    throw new Error("Could not locate duplicate-start state transition")
+}
+
 if (!swift.includes("startFailureListenerIfNeeded()")) {
     if (!swift.includes(listenerStartAnchor)) throw new Error("Could not locate Swift failure listener startup")
     swift = swift.replace(listenerStartAnchor, listenerStartReplacement)
