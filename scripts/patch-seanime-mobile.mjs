@@ -137,6 +137,19 @@ func StopServer() {
 
 const swiftPath = path.join(mobileRepo, "modules/seanime-server/ios/SeanimeServerModule.swift")
 let swift = fs.readFileSync(swiftPath, "utf8")
+// This Tenji build runs the server only while the app is in the foreground.
+// Remove the upstream silent-audio keep-alive implementation entirely.
+swift = swift.replace(/^import AVFoundation\n/m, "")
+swift = swift.replace(/^  private static var audioPlayer: AVAudioPlayer\?\n/m, "")
+swift = swift.replace(/^    try startSilentAudio\(\)\n/m, "")
+swift = swift.replace(/^      stopSilentAudio\(\)\n/m, "")
+swift = swift.replace(/^    stopSilentAudio\(\)\n/m, "")
+swift = swift.replace(/"keepAliveActive": audioPlayer\?\.isPlaying == true/, '"keepAliveActive": false')
+swift = swift.replace(/  private static func startSilentAudio\(\) throws \{[\s\S]*?\n  private static var defaultConfig: String \{/m, "  private static var defaultConfig: String {")
+if (swift.includes("startSilentAudio") || swift.includes("stopSilentAudio") || swift.includes("audioPlayer") || swift.includes("AVAudioSession") || swift.includes("AVAudioPlayer")) {
+    throw new Error("Silent-audio keep-alive removal was incomplete")
+}
+swift = swift.replace('DispatchQueue.global(qos: .background).async {', 'DispatchQueue.global(qos: .userInitiated).async {')
 const listenerStateAnchor = "  private static var serverStarted = false"
 if (!swift.includes("failureListenerStarted")) {
     if (!swift.includes(listenerStateAnchor)) throw new Error("Could not locate Swift server state")
