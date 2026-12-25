@@ -119,6 +119,18 @@ const serverUrlWrapper = [
 ].join("\n")
 wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd)
 write(wrapperPath, wrapper);
+const offlineFallbackAnchor = "    const effectiveStatus = _serverStatus || cachedStatus\\n    const requiresServerAuth = !!effectiveStatus?.serverHasPassword"
+if (!wrapper.includes("isEmbeddedServerUrl")) {
+  if (!wrapper.includes(offlineFallbackAnchor)) throw new Error("Could not locate offline server fallback insertion point")
+  wrapper = wrapper.replace(offlineFallbackAnchor, `    const effectiveStatus = _serverStatus || cachedStatus
+    const isEmbeddedServerUrl = !!serverUrl && (serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:"))
+    React.useEffect(() => {
+        // If Seanime is stopped, finish opening Tenji in offline mode so Settings remains accessible.
+        if (isEmbeddedServerUrl && isError && !effectiveStatus && !manualOffline) setManualOffline(true)
+    }, [isEmbeddedServerUrl, isError, effectiveStatus, manualOffline, setManualOffline])
+    const requiresServerAuth = !!effectiveStatus?.serverHasPassword`)
+  write(wrapperPath, wrapper)
+}
 
 const finalProfile = read(profilePath);
 const finalLayout = read(layoutPath);
