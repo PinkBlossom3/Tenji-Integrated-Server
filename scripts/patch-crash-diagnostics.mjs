@@ -71,6 +71,7 @@ insertLog("    try ensureConfigFile()", '    appendDiagnosticLog("start requeste
 insertLog("    lock.lock()\n    let shouldStartServer", '    appendDiagnosticLog("config ready; foreground startup prepared")')
 insertLog("        MobileEnableCrashRecording(crashDirURL.path)", '        appendDiagnosticLog("foreground startup task entered")')
 insertLog("        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)", '        appendDiagnosticLog("Go crash recording enabled; calling MobileStartServer")')
+insertLog("        // Startup may fail or the user may press Stop before this async block", '        appendDiagnosticLog("MobileStartServer returned to Swift")')
 const failureAnchor = "  private static func handleFailure(_ reason: String) {"
 if (!swift.includes('appendDiagnosticLog("native server failure:')) {
   if (!swift.includes(failureAnchor)) throw new Error("Could not locate Swift failure handler")
