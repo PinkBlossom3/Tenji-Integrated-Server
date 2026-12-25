@@ -135,24 +135,11 @@ func StopServer() {
     fs.writeFileSync(goPath, go)
 }
 
-// Fix two defects in the upstream Go crash recorder. SetCrashOutput's file
-// descriptor must remain open for the process lifetime, and a fatal backend
-// log must never os.Exit(1) out of the embedding Tenji app.
+// Prevent a Seanime fatal log from terminating the embedding Tenji process.
+// The upstream mobile handler called os.Exit(1) after a narrow startup window;
+// a fatal error during route/server startup therefore closed the whole app.
 const crashPath = path.join(backend, "mobile/crash.go")
 let crash = fs.readFileSync(crashPath, "utf8")
-if (!crash.includes("var crashOutputFile *os.File")) {
-  crash = crash.replace(
-    "var (\n\tcrashDir   atomic.Value",
-    "var (\n\tcrashOutputFile *os.File\n\tcrashDir   atomic.Value"
-  )
-}
-const oldCrashOutput = "\tdefer file.Close()\n\t_ = debug.SetCrashOutput(file, debug.CrashOptions{})"
-const newCrashOutput = "\t// Keep this descriptor open: runtime/debug writes fatal crash output to it.\n\tif err := debug.SetCrashOutput(file, debug.CrashOptions{}); err != nil {\n\t\t_ = file.Close()\n\t\treturn\n\t}\n\tcrashOutputFile = file"
-if (crash.includes(oldCrashOutput)) {
-  crash = crash.replace(oldCrashOutput, newCrashOutput)
-} else if (!crash.includes("Keep this descriptor open")) {
-  throw new Error("Could not safely fix Go crash-output descriptor lifetime")
-}
 const oldFatal = "func handleFatal() {\n\tlogs := string(util.GlobalLogBufferTail(maxFatalLogBytes))\n\twriteCrashReport(\"fatal\", logs)\n\n\tif startingUp.Load() {\n\t\treportFailure(fatalReason(logs))\n\t\truntime.Goexit()\n\t}\n\tos.Exit(1)\n}"
 const newFatal = "func handleFatal() {\n\tlogs := string(util.GlobalLogBufferTail(maxFatalLogBytes))\n\twriteCrashReport(\"fatal\", logs)\n\treportFailure(fatalReason(logs))\n\t// Seanime is embedded in Tenji: os.Exit would kill the entire iOS app.\n\t// Goexit runs deferred cleanup and terminates only this goroutine.\n\truntime.Goexit()\n}"
 if (crash.includes(oldFatal)) {
@@ -161,8 +148,8 @@ if (crash.includes(oldFatal)) {
   throw new Error("Could not safely replace process-terminating Go fatal handler")
 }
 if (crash.includes("os.Exit(1)")) throw new Error("Mobile Go fatal handler still contains os.Exit(1)")
-for (const required of ["var crashOutputFile *os.File", "Keep this descriptor open", "Goexit runs deferred cleanup", "reportFailure(fatalReason(logs))"]) {
-  if (!crash.includes(required)) throw new Error("Go crash patch incomplete: " + required)
+for (const required of ["Goexit runs deferred cleanup", "reportFailure(fatalReason(logs))"]) {
+  if (!crash.includes(required)) throw new Error("Go fatal-handler patch incomplete: " + required)
 }
 fs.writeFileSync(crashPath, crash)
 
