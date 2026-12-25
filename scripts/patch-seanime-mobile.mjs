@@ -256,6 +256,9 @@ swift = swift.replace(/  private static func startSilentAudio\(\) throws \{[\s\S
 if (swift.includes("startSilentAudio") || swift.includes("stopSilentAudio") || swift.includes("audioPlayer") || swift.includes("AVAudioSession") || swift.includes("AVAudioPlayer")) {
     throw new Error("Silent-audio keep-alive removal was incomplete")
 }
+if (swift.includes("UIApplication.shared.perform(#selector(URLSessionTask.suspend))") || swift.includes("exit(0)")) {
+    throw new Error("Forced iOS app suspension/exit remains in the embedded server bridge")
+}
 swift = swift.replace('DispatchQueue.global(qos: .background).async {', 'DispatchQueue.global(qos: .userInitiated).async {')
 fs.writeFileSync(swiftPath, swift)
 
