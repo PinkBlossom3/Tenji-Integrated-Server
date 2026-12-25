@@ -112,13 +112,23 @@ func StopServer() {
         if (!go.includes(goroutineAnchor)) throw new Error("Could not locate mobile startup goroutine for panic cleanup")
         go = go.replace(goroutineAnchor, "go func() {\n        var app *core.App\n\t\tdefer func() {")
     }
-    const recoverAnchor = "if r := recover(); r != nil {\\n\\t\\t\\t\\twriteCrashReport(\\\"panic\\\","
-    const recoverReplacement = recoverAnchor
+    const recoverAnchor = "if r := recover(); r != nil {\n\t\t\t\twriteCrashReport(\"panic\",
     if (!go.includes("startup cleanup covers Goexit")) {
         if (!go.includes(recoverAnchor)) throw new Error("Could not locate panic recovery handler")
-        go = go.replace(recoverAnchor, recoverReplacement)
-        const cleanupAnchor = "\\n\\t\\t}()\\n\\n\\t\\tif portInUse(port) {"
-        const cleanupCode = `\\n        // This defer also runs when runtime.Goexit ends a fatal startup goroutine.\\n        if app != nil {\\n            serverState.Lock()\\n            published := serverState.app == app\\n            serverState.Unlock()\\n            if !published { app.Cleanup() }\\n        }\\n\\t\\t}()\\n\\n\\t\\tif portInUse(port) {`
+        const cleanupAnchor = "\n\t\t}()\n\n\t\tif portInUse(port) {"
+        const cleanupCode = [
+            "",
+            "        // startup cleanup covers Goexit as well as panics.",
+            "        if app != nil {",
+            "            serverState.Lock()",
+            "            published := serverState.app == app",
+            "            serverState.Unlock()",
+            "            if !published { app.Cleanup() }",
+            "        }",
+            "\t\t}()",
+            "",
+            "\t\tif portInUse(port) {"
+        ].join(\"n\)
         if (!go.includes(cleanupAnchor)) throw new Error("Could not attach cleanup for fatal Goexit")
         go = go.replace(cleanupAnchor, cleanupCode)
     }
