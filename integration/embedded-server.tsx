@@ -36,6 +36,7 @@ export default function EmbeddedServerScreen() {
     const [diagnosticsPath, setDiagnosticsPath] = React.useState("Documents/Tenji-Logs/startup.log")
     const refreshInFlight = React.useRef(false)
     const refreshRequested = React.useRef(false)
+    const startInFlight = React.useRef(false)
 
     const refresh = React.useCallback(async () => {
         if (refreshInFlight.current) {
@@ -78,6 +79,8 @@ export default function EmbeddedServerScreen() {
     }, [refresh])
 
     const start = React.useCallback(async () => {
+        if (startInFlight.current) return
+        startInFlight.current = true
         setBusy(true)
         try {
             // If the native process claims to be running but its HTTP health
@@ -108,6 +111,7 @@ export default function EmbeddedServerScreen() {
             toast.error(error instanceof Error ? error.message : "Could not start embedded Seanime server")
             await refresh()
         } finally {
+            startInFlight.current = false
             setBusy(false)
         }
     }, [nativeStatus?.isRunning, reachability, refresh, setServerUrl])
