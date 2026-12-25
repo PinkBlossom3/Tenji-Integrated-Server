@@ -27,7 +27,8 @@ async function checkServerHealth(url: string): Promise<void> {
 
 export default function EmbeddedServerScreen() {
     const configuredUrl = useServerUrl()
-    const tenjiConnectionState = useServerConnectionState()\n    const [, setManualOffline] = useManualOfflineMode()
+    const tenjiConnectionState = useServerConnectionState()
+    const [, setManualOffline] = useManualOfflineMode()
     const setServerUrl = useSetServerUrl()
     const [nativeStatus, setNativeStatus] = React.useState<SeanimeServerStatus | null>(null)
     const [reachability, setReachability] = React.useState<Reachability>("checking")
@@ -105,6 +106,7 @@ export default function EmbeddedServerScreen() {
             }
             if (!ready) throw new Error("Seanime did not become reachable within 20 seconds")
             await setServerUrl(url)
+            setManualOffline(false)
             await refresh()
             toast.success("Embedded Seanime server started and connected")
         } catch (error) {
@@ -130,6 +132,7 @@ export default function EmbeddedServerScreen() {
                         try {
                             const stopped = await stopServer()
                             setNativeStatus(stopped)
+                            setManualOffline(true)
                             await refresh()
                             toast.success("Embedded Seanime server stopped")
                         } catch (error) {
@@ -142,7 +145,7 @@ export default function EmbeddedServerScreen() {
                 },
             ],
         )
-    }, [refresh])
+    }, [refresh, setManualOffline])
 
     const loadDiagnostics = React.useCallback(async () => {
         try {
