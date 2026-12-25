@@ -94,7 +94,7 @@ wrapper = wrapper.replace(
   'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"',
   'import { Alert, Image, View } from "react-native"',
 )
-wrapper = wrapper.replace('import { startServer, stopServer, getStatus } from "seanime-server"\\n', "")
+wrapper = wrapper.replace('import { startServer, stopServer, getStatus } from "seanime-server"\n', "")
 const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(")
 const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(")
 if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries")
@@ -154,7 +154,8 @@ const verification = [
   [finalExtensions.includes("Plugin tray settings"), "Plugin tray settings"],
   [finalExtensions.includes("useSetPluginSettingsPinnedTrays"), "Pinned plugin tray API"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
-  [finalWrapper.includes("import { startServer, stopServer, getStatus } from \"seanime-server\""), "Native server start, stop, and status APIs"],
+  [!finalWrapper.includes("seanime-server") && !finalWrapper.includes("startServer(") && !finalWrapper.includes("getStatus("), "No server module or startup call during app bootstrap"],
+  [finalWrapper.includes("http://127.0.0.1:43211") && finalWrapper.includes("setServerUrl"), "Local server URL configured without starting it"],
   [torrentHooks.includes("useTorrentstreamStartStream") && torrentHooks.includes("useTorrentstreamStopStream"), "Torrent stream start and stop API hooks"],
   [torrentEndpoints.includes("/api/v1/torrentstream/start") && torrentEndpoints.includes("/api/v1/torrentstream/stop"), "Seanime torrent streaming HTTP endpoints"],
   [torrentController.includes("useTorrentstreamStartStream") && torrentController.includes("startTorrentStream"), "Torrent stream controller"],
