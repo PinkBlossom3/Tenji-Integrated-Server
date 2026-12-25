@@ -175,7 +175,7 @@ func logMobileStage(dataDir, stage string) {
     if err := os.MkdirAll(dir, 0700); err != nil { return }
     file, err := os.OpenFile(filepath.Join(dir, "go-startup.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
     if err != nil { return }
-    _, _ = fmt.Fprintf(file, "[%s] %s\n", time.Now().UTC().Format(time.RFC3339Nano), stage)
+    _, _ = fmt.Fprintf(file, "[%s] %s\\n", time.Now().UTC().Format(time.RFC3339Nano), stage)
     _ = file.Sync()
     _ = file.Close()
 }`)
