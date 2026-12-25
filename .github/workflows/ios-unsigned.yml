@@ -85,6 +85,7 @@ jobs:
       - name: Validate integration patch scripts
         run: |
           node --check scripts/patch-seanime-mobile.mjs
+          node --check scripts/patch-core-startup-trace.mjs
           node --check scripts/patch-tenji.mjs
           node --check scripts/patch-expo-modules-jsi.mjs
           node --check scripts/patch-crash-diagnostics.mjs
