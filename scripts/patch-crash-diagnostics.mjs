@@ -129,8 +129,8 @@ if (!plugin.includes("UIFileSharingEnabled")) {
         plist.LSSupportsOpeningDocumentsInPlace = true`)
 }
 // Remove server-related Android background execution and battery-optimization workarounds.
-plugin = plugin.replace(/^\\s*checkPerm\\(manifest, "android\\.permission\\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK|RECEIVE_BOOT_COMPLETED|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS)"\\)\\n/gm, "")
-if (/checkPerm\\(manifest, "android\\.permission\\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK|RECEIVE_BOOT_COMPLETED|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS)"/.test(plugin)) {
+plugin = plugin.replace(/^\s*checkPerm\(manifest, "android\.permission\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK|RECEIVE_BOOT_COMPLETED|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS)"\)\n/gm, "")
+if (/checkPerm\(manifest, "android\.permission\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK|RECEIVE_BOOT_COMPLETED|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS)"/.test(plugin)) {
   throw new Error("Android background-service, boot, notification, or battery-optimization permission remains")
 }
 fs.writeFileSync(pluginPath, plugin)
@@ -141,7 +141,7 @@ for (const required of ["Tenji-Logs", "startup.log", "MobileEnableCrashRecording
 for (const forbidden of ["startSilentAudio", "stopSilentAudio", "audioPlayer", "AVAudioSession", "AVAudioPlayer", "UIApplication.shared.perform(#selector(URLSessionTask.suspend))", "exit(0)"]) {
   if (swift.includes(forbidden)) throw new Error("Forbidden keep-alive or forced-exit code remains in native bridge: " + forbidden)
 }
-if (/UIBackgroundModes[^\\n]*audio/.test(plugin)) {
-  throw new Error("Audio background mode remains in the Seanime Expo plugin")
+if (plugin.includes('currentModes, "audio"')) {
+  throw new Error("Audio background mode is still being added by the Seanime Expo plugin")
 }
 console.log("Installed persistent Tenji diagnostics; verified foreground-only server and no keep-alive/forced-exit code.")
