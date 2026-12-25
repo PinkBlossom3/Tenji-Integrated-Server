@@ -68,7 +68,7 @@ const insertLog = (before, line) => {
   }
 }
 insertLog("    try ensureConfigFile()", '    appendDiagnosticLog("start requested port=\\(requestedPort)")')
-insertLog("    lock.lock()\\n    let shouldStartServer", '    appendDiagnosticLog("config ready; foreground startup prepared")')
+insertLog("    lock.lock()\n    let shouldStartServer", '    appendDiagnosticLog("config ready; foreground startup prepared")')
 insertLog("        MobileEnableCrashRecording(crashDirURL.path)", '        appendDiagnosticLog("foreground startup task entered")')
 insertLog("        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)", '        appendDiagnosticLog("Go crash recording enabled; calling MobileStartServer")')
 const failureAnchor = "  private static func handleFailure(_ reason: String) {"
