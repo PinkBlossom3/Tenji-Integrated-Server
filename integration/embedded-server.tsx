@@ -171,10 +171,6 @@ export default function EmbeddedServerScreen() {
                         </Text>
                     </View>
                     <View className="flex-row items-center justify-between">
-                        <Text className="text-sm text-muted-foreground">Keep-alive</Text>
-                        <Text className="text-sm text-foreground">{nativeStatus?.keepAliveActive ? "Active" : "Inactive"}</Text>
-                    </View>
-                    <View className="flex-row items-center justify-between">
                         <Text className="text-sm text-muted-foreground">Port</Text>
                         <Text className="text-sm text-foreground">{nativeStatus?.port ?? DEFAULT_PORT}</Text>
                     </View>
