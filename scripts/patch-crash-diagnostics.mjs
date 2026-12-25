@@ -68,9 +68,8 @@ const insertLog = (before, line) => {
   }
 }
 insertLog("    try ensureConfigFile()", '    appendDiagnosticLog("start requested port=\\(requestedPort)")')
-insertLog('    try startSilentAudio()', '    appendDiagnosticLog("config ready; preparing keep-alive audio")')
-insertLog("    lock.lock()\n    let shouldStartServer", '    appendDiagnosticLog("keep-alive audio prepared")')
-insertLog("        MobileEnableCrashRecording(crashDirURL.path)", '        appendDiagnosticLog("background startup task entered")')
+insertLog("    lock.lock()\\n    let shouldStartServer", '    appendDiagnosticLog("config ready; foreground startup prepared")')
+insertLog("        MobileEnableCrashRecording(crashDirURL.path)", '        appendDiagnosticLog("foreground startup task entered")')
 insertLog("        MobileStartServer(dataDirURL.path, cacheDirURL.path, requestedPort)", '        appendDiagnosticLog("Go crash recording enabled; calling MobileStartServer")')
 const failureAnchor = "  private static func handleFailure(_ reason: String) {"
 if (!swift.includes('appendDiagnosticLog("native server failure:')) {
@@ -123,17 +122,26 @@ let plugin = fs.readFileSync(pluginPath, "utf8")
 const plistAnchor = '        plist.UIBackgroundModes = Array.from(new Set([...currentModes, "audio"]))'
 if (!plugin.includes("UIFileSharingEnabled")) {
   if (!plugin.includes(plistAnchor)) throw new Error("Could not locate iOS Info.plist patch point")
-  plugin = plugin.replace(plistAnchor, `        // Tenji does not use silent audio or background execution to keep the server alive.
+  plugin = plugin.replace(plistAnchor, `        // Tenji does not use audio or iOS background modes to keep the server alive.
         plist.UIBackgroundModes = currentModes.filter(mode => mode !== "audio")
         // Make Documents/Tenji-Logs browsable in the iOS Files app.
         plist.UIFileSharingEnabled = true
         plist.LSSupportsOpeningDocumentsInPlace = true`)
-  // Remove Android wake-lock / foreground-service permissions as well.
-  plugin = plugin.replace(/^\s*checkPerm\(manifest, "android\.permission\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK)"\)\n/gm, "")
-  fs.writeFileSync(pluginPath, plugin)
 }
+// Remove server-related Android background execution and battery-optimization workarounds.
+plugin = plugin.replace(/^\\s*checkPerm\\(manifest, "android\\.permission\\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK|RECEIVE_BOOT_COMPLETED|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS)"\\)\\n/gm, "")
+if (/checkPerm\\(manifest, "android\\.permission\\.(?:FOREGROUND_SERVICE|FOREGROUND_SERVICE_DATA_SYNC|WAKE_LOCK|RECEIVE_BOOT_COMPLETED|REQUEST_IGNORE_BATTERY_OPTIMIZATIONS|POST_NOTIFICATIONS)"/.test(plugin)) {
+  throw new Error("Android background-service, boot, notification, or battery-optimization permission remains")
+}
+fs.writeFileSync(pluginPath, plugin)
 
-for (const required of ["Tenji-Logs", "startup.log", "MobileEnableCrashRecording", "readDiagnosticsLog", "clearDiagnosticsLog"]) {
+for (const required of ["Tenji-Logs", "startup.log", "MobileEnableCrashRecording", "readDiagnosticsLog", "clearDiagnosticsLog", 'appendDiagnosticLog("foreground startup task entered")']) {
   if (!swift.includes(required)) throw new Error("Native diagnostics patch incomplete: " + required)
 }
-console.log("Installed persistent Tenji startup diagnostics in Documents/Tenji-Logs.")
+for (const forbidden of ["startSilentAudio", "stopSilentAudio", "audioPlayer", "AVAudioSession", "AVAudioPlayer", "UIApplication.shared.perform(#selector(URLSessionTask.suspend))", "exit(0)"]) {
+  if (swift.includes(forbidden)) throw new Error("Forbidden keep-alive or forced-exit code remains in native bridge: " + forbidden)
+}
+if (/UIBackgroundModes[^\\n]*audio/.test(plugin)) {
+  throw new Error("Audio background mode remains in the Seanime Expo plugin")
+}
+console.log("Installed persistent Tenji diagnostics; verified foreground-only server and no keep-alive/forced-exit code.")
