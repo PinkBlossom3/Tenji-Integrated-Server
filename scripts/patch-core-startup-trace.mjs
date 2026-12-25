@@ -31,11 +31,14 @@ if (!source.includes("tenjiStartupTrace")) {
   source = source.replace(functionAnchor, setup)
 
   const addBefore = (line, label) => {
-    const needle = "\n\t" + line
-    const replacement = '\n\ttenjiStartupTrace("' + label + '")' + needle
-    if (source.includes(replacement)) return
-    if (!source.includes(needle)) throw new Error("Missing core startup point: " + line)
-    source = source.replace(needle, replacement)
+    if (source.includes('tenjiStartupTrace("' + label + '")')) return
+    const index = source.indexOf(line)
+    if (index < 0) throw new Error("Missing core startup point: " + line)
+    const lineStart = source.lastIndexOf("\\n", index) + 1
+    const indent = source.slice(lineStart, index)
+    if (!/^\\s*$/.test(indent)) throw new Error("Unexpected indentation at core startup point: " + line)
+    const trace = indent + 'tenjiStartupTrace("' + label + '")\\n'
+    source = source.slice(0, lineStart) + trace + source.slice(lineStart)
   }
   const addAfter = (line, label) => {
     const replacement = line + '\n\ttenjiStartupTrace("' + label + '")'
