@@ -5,7 +5,7 @@ import { copyToClipboard, getStatus, readDiagnosticsLog, startServer, stopServer
 import { useServerUrl, useSetServerUrl } from "@/atoms/server.atoms"
 import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
 import { toast } from "@/lib/utils/toast"
-import { useServerConnectionState } from "@/lib/offline"
+import { useManualOfflineMode, useServerConnectionState } from "@/lib/offline"
 
 const DEFAULT_PORT = 43211
 const DEFAULT_URL = `http://127.0.0.1:${DEFAULT_PORT}`
@@ -27,7 +27,7 @@ async function checkServerHealth(url: string): Promise<void> {
 
 export default function EmbeddedServerScreen() {
     const configuredUrl = useServerUrl()
-    const tenjiConnectionState = useServerConnectionState()
+    const tenjiConnectionState = useServerConnectionState()\n    const [, setManualOffline] = useManualOfflineMode()
     const setServerUrl = useSetServerUrl()
     const [nativeStatus, setNativeStatus] = React.useState<SeanimeServerStatus | null>(null)
     const [reachability, setReachability] = React.useState<Reachability>("checking")
@@ -114,7 +114,7 @@ export default function EmbeddedServerScreen() {
             startInFlight.current = false
             setBusy(false)
         }
-    }, [nativeStatus?.isRunning, reachability, refresh, setServerUrl])
+    }, [nativeStatus?.isRunning, reachability, refresh, setServerUrl, setManualOffline])
 
     const stop = React.useCallback(() => {
         Alert.alert(
