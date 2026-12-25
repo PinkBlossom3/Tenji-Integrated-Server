@@ -113,8 +113,8 @@ if (!modulesSource.includes("func (a *App) traceStartup(")) {
     ["a.LibraryExplorer = library_explorer.NewLibraryExplorer", "initialize library explorer"]
   ]
   for (const [line, label] of moduleStages) {
-    const needle = "\\n\\t" + line
-    const injected = '\\n\\ta.traceStartup("' + label + '")' + needle
+    const needle = "\n\t" + line
+    const injected = '\n\ta.traceStartup("' + label + '")' + needle
     if (modulesSource.includes(injected)) continue
     if (!modulesSource.includes(needle)) throw new Error("Could not instrument module stage: " + line)
     modulesSource = modulesSource.replace(needle, injected)
