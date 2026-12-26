@@ -74,7 +74,6 @@ if (!source.includes("tenjiStartupTrace")) {
     const fieldPattern = /^(\s*)logoutInProgress\s+atomic\.Bool\s*$/m
     if (!fieldPattern.test(source)) throw new Error("Could not add startup trace callback to App: logoutInProgress field not found")
     source = source.replace(fieldPattern, "$&\\n$1startupTrace func(string)")
-  }\n$1startupTrace func(string)")
   }
   const callbackAnchor = "\n\tplugin.GlobalAppContext.SetModulesPartial(plugin.AppContextModules{\n\t\tPromptManager:"
   if (!source.includes("app.startupTrace = tenjiStartupTrace")) {
