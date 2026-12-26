@@ -113,15 +113,29 @@ func StopServer() {
         go = go.replace(goroutineAnchor, "go func() {\n        var app *core.App\n\t\tdefer func() {")
     }
     const recoverAnchor = "if r := recover(); r != nil {\n\t\t\t\twriteCrashReport(\"panic\","
-    const recoverReplacement = "if r := recover(); r != nil {\n                if app != nil {\n                    serverState.Lock()\n                    published := serverState.app == app\n                    serverState.Unlock()\n                    if !published {\n                        app.Cleanup()\n                    }\n                }\n\t\t\t\twriteCrashReport(\"panic\","
-    if (!go.includes("if !published {")) {
-        if (!go.includes(recoverAnchor)) throw new Error("Could not locate panic recovery handler for app cleanup")
-        go = go.replace(recoverAnchor, recoverReplacement)
+    if (!go.includes("startup cleanup covers Goexit")) {
+        if (!go.includes(recoverAnchor)) throw new Error("Could not locate panic recovery handler")
+        const cleanupAnchor = "\n\t\t}()\n\n\t\tif portInUse(port) {"
+        const cleanupCode = [
+            "",
+            "        // startup cleanup covers Goexit as well as panics.",
+            "        if app != nil {",
+            "            serverState.Lock()",
+            "            published := serverState.app == app",
+            "            serverState.Unlock()",
+            "            if !published { app.Cleanup() }",
+            "        }",
+            "\t\t}()",
+            "",
+            "\t\tif portInUse(port) {"
+        ].join("\n")
+        if (!go.includes(cleanupAnchor)) throw new Error("Could not attach cleanup for fatal Goexit")
+        go = go.replace(cleanupAnchor, cleanupCode)
     }
     if (go.includes("app := core.NewApp(")) {
         go = go.replace("app := core.NewApp(", "app = core.NewApp(")
     }
-    for (const required of ["var app *core.App", "if !published {", "app = core.NewApp("]) {
+    for (const required of ["var app *core.App", "startup cleanup covers Goexit", "if !published {", "app = core.NewApp("]) {
         if (!go.includes(required)) throw new Error("Go panic cleanup patch is incomplete: " + required)
     }
     // The embedded server must remain private to the device, even when an
@@ -133,6 +147,77 @@ func StopServer() {
     }
     if (!go.includes('Host:             "127.0.0.1",')) throw new Error("Embedded Seanime server is not forced to loopback")
     fs.writeFileSync(goPath, go)
+}
+
+// Prevent a Seanime fatal log from terminating the embedding Tenji process.
+// The upstream mobile handler called os.Exit(1) after a narrow startup window;
+// a fatal error during route/server startup therefore closed the whole app.
+const crashPath = path.join(backend, "mobile/crash.go")
+let crash = fs.readFileSync(crashPath, "utf8")
+const oldFatal = "func handleFatal() {\n\tlogs := string(util.GlobalLogBufferTail(maxFatalLogBytes))\n\twriteCrashReport(\"fatal\", logs)\n\n\tif startingUp.Load() {\n\t\treportFailure(fatalReason(logs))\n\t\truntime.Goexit()\n\t}\n\tos.Exit(1)\n}"
+const newFatal = "func handleFatal() {\n\tlogs := string(util.GlobalLogBufferTail(maxFatalLogBytes))\n\twriteCrashReport(\"fatal\", logs)\n\treportFailure(fatalReason(logs))\n\t// Seanime is embedded in Tenji: os.Exit would kill the entire iOS app.\n\t// Goexit runs deferred cleanup and terminates only this goroutine.\n\truntime.Goexit()\n}"
+if (crash.includes(oldFatal)) {
+  crash = crash.replace(oldFatal, newFatal)
+} else if (!crash.includes("Goexit runs deferred cleanup")) {
+  throw new Error("Could not safely replace process-terminating Go fatal handler")
+}
+if (crash.includes("os.Exit(1)")) throw new Error("Mobile Go fatal handler still contains os.Exit(1)")
+for (const required of ["Goexit runs deferred cleanup", "reportFailure(fatalReason(logs))"]) {
+  if (!crash.includes(required)) throw new Error("Go fatal-handler patch incomplete: " + required)
+}
+fs.writeFileSync(crashPath, crash)
+
+// Add a Go-owned, fsynced stage trace independent of the Swift/JS logger. This
+// pinpoints the exact initialization call that was active if the app dies.
+let mobile = fs.readFileSync(goPath, "utf8")
+if (!mobile.includes("func logMobileStage(")) {
+  if (!mobile.includes('"path/filepath"')) {
+    mobile = mobile.replace(
+      '"os"\n\t"runtime/debug"',
+      '"os"\n\t"path/filepath"\n\t"runtime/debug"'
+    )
+  }
+  if (!mobile.includes('"time"')) {
+    mobile = mobile.replace('"strconv"\n)', '"strconv"\n\t"time"\n)')
+  }
+  const embedAnchor = "//go:embed all:web\nvar WebFS embed.FS"
+  if (!mobile.includes(embedAnchor)) throw new Error("Could not locate Go startup trace insertion point")
+  mobile = mobile.replace(embedAnchor, embedAnchor + `
+
+func logMobileStage(dataDir, stage string) {
+    dir := filepath.Join(dataDir, "Tenji-Logs")
+    if err := os.MkdirAll(dir, 0700); err != nil { return }
+    file, err := os.OpenFile(filepath.Join(dir, "go-startup.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0600)
+    if err != nil { return }
+    _, _ = fmt.Fprintf(file, "[%s] %s\\n", time.Now().UTC().Format(time.RFC3339Nano), stage)
+    _ = file.Sync()
+    _ = file.Close()
+}`)
+  const inserts = [
+    ["func StartServer(dataDir string, cacheDir string, port int) {", "func StartServer(dataDir string, cacheDir string, port int) {\n\tlogMobileStage(dataDir, fmt.Sprintf(\"MobileStartServer entered port=%d\", port))"],
+    ["go func() {\n        var app *core.App", "go func() {\n        logMobileStage(dataDir, \"startup goroutine entered\")\n        var app *core.App"],
+    ["if portInUse(port) {", "logMobileStage(dataDir, \"checking requested port\")\n\t\tif portInUse(port) {"],
+    ["_ = os.Setenv(\"SEANIME_DATA_DIR\", dataDir)", "logMobileStage(dataDir, \"port check passed; setting data directories\")\n\t\t_ = os.Setenv(\"SEANIME_DATA_DIR\", dataDir)"],
+    ["app = core.NewApp(&core.ConfigOptions{", "logMobileStage(dataDir, \"calling core.NewApp\")\n\t\tapp = core.NewApp(&core.ConfigOptions{"],
+    ["startingUp.Store(false)\n\n\t\tapp.InitLogging(false)", "startingUp.Store(false)\n\t\tlogMobileStage(dataDir, \"core.NewApp returned\")\n\n\t\tapp.InitLogging(false)\n\t\tlogMobileStage(dataDir, \"app logging initialized\")"],
+    ["echoApp := core.NewEchoApp(app, &WebFS)", "echoApp := core.NewEchoApp(app, &WebFS)\n\t\tlogMobileStage(dataDir, \"Echo app created\")"],
+    ["handlers.InitRoutes(app, echoApp)", "handlers.InitRoutes(app, echoApp)\n\t\tlogMobileStage(dataDir, \"HTTP routes initialized\")"],
+    ["core.RunEchoServer(app, echoApp)", "core.RunEchoServer(app, echoApp)\n\t\tlogMobileStage(dataDir, \"RunEchoServer returned\")"]
+  ]
+  for (const [before, after] of inserts) {
+    if (!mobile.includes(after)) {
+      if (!mobile.includes(before)) throw new Error("Could not insert Go startup trace after: " + before)
+      mobile = mobile.replace(before, after)
+    }
+  }
+  const panicAnchor = "if r := recover(); r != nil {"
+  if (mobile.includes(panicAnchor) && !mobile.includes("panic during startup:")) {
+    mobile = mobile.replace(panicAnchor, panicAnchor + "\n                logMobileStage(dataDir, fmt.Sprintf(\"panic during startup: %v\", r))")
+  }
+  for (const required of ["func logMobileStage(", "calling core.NewApp", "core.NewApp returned", "HTTP routes initialized", "RunEchoServer returned"]) {
+    if (!mobile.includes(required)) throw new Error("Go startup trace incomplete: " + required)
+  }
+  fs.writeFileSync(goPath, mobile)
 }
 
 const swiftPath = path.join(mobileRepo, "modules/seanime-server/ios/SeanimeServerModule.swift")

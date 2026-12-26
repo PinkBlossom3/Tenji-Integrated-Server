@@ -88,124 +88,49 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 }
 
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
-let wrapper = read(wrapperPath);
-wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"');
-if (!wrapper.includes('from "seanime-server"')) {
-  wrapper = wrapper.replace(
-    'import { ApiLoaders } from "@/api/components/api-loaders"',
-    'import { startServer, stopServer, getStatus } from "seanime-server"\nimport { ApiLoaders } from "@/api/components/api-loaders"'
-  );
-}
-const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
-const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(");
-if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries");
-const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
-    const serverUrl = useServerUrl()
-    const setServerUrl = useSetServerUrl()
-    const pathname = usePathname()
-    const [isProvisioning, setIsProvisioning] = React.useState(!serverUrl || serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:"))
-    const [startupError, setStartupError] = React.useState<string | null>(null)
-    const [retryCount, setRetryCount] = React.useState(0)
-    const [showExternalSetup, setShowExternalSetup] = React.useState(false)
-
-    React.useEffect(() => {
-        let cancelled = false
-        async function checkServerUrl() {
-            const isEmbeddedServer = !serverUrl || serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:")
-            if (!isEmbeddedServer) {
-                setShowExternalSetup(false)
-                setIsProvisioning(false)
-                if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
-                return
-            }
-
-            // Start the embedded backend on first launch and every later launch.
-            setIsProvisioning(true)
-            setStartupError(null)
-            try {
-                const current = await getStatus()
-                let status = current.isRunning
-                    ? current
-                    : await startServer({ port: 43211 })
-                if (cancelled) return
-                let localUrl = status.url || "http://127.0.0.1:43211"
-                const waitUntilReady = async (url: string) => {
-                    const startupDeadline = Date.now() + 20000
-                    while (!cancelled && Date.now() < startupDeadline) {
-                        const controller = new AbortController()
-                        const timeout = setTimeout(() => controller.abort(), 1500)
-                        try {
-                            const response = await fetch(url + "/api/v1/status", { signal: controller.signal })
-                            if (response.ok) {
-                                const payload = await response.json() as { data?: { serverReady?: boolean } }
-                                if (payload.data?.serverReady === true) return true
-                            }
-                        } catch {
-                            // The native server process may be running before Echo is ready.
-                        } finally {
-                            clearTimeout(timeout)
-                        }
-                        await new Promise(resolve => setTimeout(resolve, 500))
-                    }
-                    return false
-                }
-                let ready = await waitUntilReady(localUrl)
-                // A stale native "running" flag can survive a failed server startup.
-                // Recover once automatically instead of trapping the user on this screen.
-                if (!cancelled && !ready && current.isRunning) {
-                    await stopServer()
-                    status = await startServer({ port: 43211 })
-                    localUrl = status.url || "http://127.0.0.1:43211"
-                    ready = await waitUntilReady(localUrl)
-                }
-                if (cancelled) return
-                if (!ready) throw new Error("The embedded Seanime server did not become ready after startup and one recovery attempt.")
-                await setServerUrl(localUrl)
-                if (!cancelled) {
-                    setIsProvisioning(false)
-                    router.replace("/(app)/(tabs)/(library)")
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    setIsProvisioning(false)
-                    setStartupError(error instanceof Error ? error.message : "The embedded server could not start.")
-                }
-            }
-        }
-
-        void checkServerUrl()
-        return () => { cancelled = true }
-    }, [serverUrl, setServerUrl, retryCount])
-
-    if (showExternalSetup) return <>{children}</>
-
-    if (startupError) {
-        return (
-            <View className="flex-1 items-center justify-center bg-background gap-4 px-8">
-                <Text className="text-xl font-semibold text-foreground">Could not start Seanime</Text>
-                <Text className="text-sm text-muted-foreground text-center">{startupError}</Text>
-                <TouchableOpacity accessibilityRole="button" onPress={() => setRetryCount(value => value + 1)} className="w-full max-w-xs rounded-full bg-primary p-4 items-center">
-                    <Text className="font-semibold text-primary-foreground">Retry server startup</Text>
-                </TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { setShowExternalSetup(true); router.replace("/(out)/set-server-url") }} className="w-full max-w-xs rounded-full border border-border p-4 items-center">
-                    <Text className="font-semibold text-foreground">Connect to another server</Text>
-                </TouchableOpacity>
-            </View>
-        )
-    }
-
-    return isProvisioning ? (
-        <View className="flex-1 items-center justify-center bg-background gap-4">
-            <ActivityIndicator size="large" />
-            <Text className="text-base text-foreground">Starting your embedded Seanime server…</Text>
-            <Text className="text-sm text-muted-foreground">Tenji will connect automatically when the server is ready.</Text>
-        </View>
-    ) : <>{children}</>
-}
-
-`;
-wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
+let wrapper = read(wrapperPath)
+// Keep the application bootstrap independent from the embedded Go runtime.
+wrapper = wrapper.replace(
+  'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"',
+  'import { Alert, Image, View } from "react-native"',
+)
+wrapper = wrapper.replace('import { startServer, stopServer, getStatus } from "seanime-server"\n', "")
+const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(")
+const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(")
+if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries")
+const serverUrlWrapper = [
+  "export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {",
+  "    const serverUrl = useServerUrl()",
+  "    const setServerUrl = useSetServerUrl()",
+  "    const pathname = usePathname()",
+  "",
+  "    React.useEffect(() => {",
+  '        if (pathname === "/set-server-url") return',
+  "        if (!serverUrl) {",
+  "            // Configure localhost as the default target, but do not start it.",
+  '            void setServerUrl("http://127.0.0.1:43211")',
+  "        }",
+  '        router.replace("/(app)/(tabs)/(library)")',
+  "    }, [serverUrl, setServerUrl, pathname])",
+  "",
+  "    return <>{children}</>",
+  "}",
+  "",
+].join("\n")
+wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd)
 write(wrapperPath, wrapper);
+const offlineFallbackAnchor = "    const effectiveStatus = _serverStatus || cachedStatus\n    const requiresServerAuth = !!effectiveStatus?.serverHasPassword"
+if (!wrapper.includes("isEmbeddedServerUrl")) {
+  if (!wrapper.includes(offlineFallbackAnchor)) throw new Error("Could not locate offline server fallback insertion point")
+  wrapper = wrapper.replace(offlineFallbackAnchor, `    const effectiveStatus = _serverStatus || cachedStatus
+    const isEmbeddedServerUrl = !!serverUrl && (serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:"))
+    React.useEffect(() => {
+        // If Seanime is stopped, finish opening Tenji in offline mode so Settings remains accessible.
+        if (isEmbeddedServerUrl && isError && !effectiveStatus && !manualOffline) setManualOffline(true)
+    }, [isEmbeddedServerUrl, isError, effectiveStatus, manualOffline, setManualOffline])
+    const requiresServerAuth = !!effectiveStatus?.serverHasPassword`)
+  write(wrapperPath, wrapper)
+}
 
 const finalProfile = read(profilePath);
 const finalLayout = read(layoutPath);
@@ -241,12 +166,8 @@ const verification = [
   [finalExtensions.includes("Plugin tray settings"), "Plugin tray settings"],
   [finalExtensions.includes("useSetPluginSettingsPinnedTrays"), "Pinned plugin tray API"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
-  [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
-  [finalWrapper.includes("import { startServer, stopServer, getStatus } from \"seanime-server\""), "Native server start, stop, and status APIs"],
-  [finalWrapper.includes("await stopServer()") && finalWrapper.includes("one recovery attempt"), "Stale server automatic recovery"],
-  [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
-  [finalWrapper.includes("Retry server startup"), "First-launch retry screen"],
-  [finalWrapper.includes("setShowExternalSetup(true)"), "External server setup fallback"],
+  [!finalWrapper.includes("seanime-server") && !finalWrapper.includes("startServer(") && !finalWrapper.includes("getStatus("), "No server module or startup call during app bootstrap"],
+  [finalWrapper.includes("http://127.0.0.1:43211") && finalWrapper.includes("setServerUrl"), "Local server URL configured without starting it"],
   [torrentHooks.includes("useTorrentstreamStartStream") && torrentHooks.includes("useTorrentstreamStopStream"), "Torrent stream start and stop API hooks"],
   [torrentEndpoints.includes("/api/v1/torrentstream/start") && torrentEndpoints.includes("/api/v1/torrentstream/stop"), "Seanime torrent streaming HTTP endpoints"],
   [torrentController.includes("useTorrentstreamStartStream") && torrentController.includes("startTorrentStream"), "Torrent stream controller"],
@@ -259,4 +180,4 @@ for (const [passed, name] of verification) {
   if (!passed) throw new Error("Integration verification failed: " + name);
 }
 
-console.log("Embedded server, Extensions & Plugins marketplace, automatic first-launch provisioning, Settings routes, and Expo plugin integrated and verified.");
+console.log("Embedded server, Extensions & Plugins marketplace, manual server startup, Settings routes, and Expo plugin integrated and verified.");
