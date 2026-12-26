@@ -74,7 +74,10 @@ if (!source.includes("tenjiStartupTrace")) {
     // Match the Go field independent of gofmt alignment whitespace.
     const fieldPattern = /^(\s*)logoutInProgress\s+atomic\.Bool\s*$/m
     if (!fieldPattern.test(source)) throw new Error("Could not add startup trace callback to App: logoutInProgress field not found")
-    source = source.replace(fieldPattern, "$&\\n$1startupTrace func(string)")
+    source = source.replace(fieldPattern, "$&\n$1startupTrace func(string)")
+  }
+  if (!/^\s*logoutInProgress\s+atomic\.Bool\s*\n\s*startupTrace func\(string\)$/m.test(source)) {
+    throw new Error("Startup trace callback field was not inserted as a separate Go struct field")
   }
   const callbackAnchor = "\n\tplugin.GlobalAppContext.SetModulesPartial(plugin.AppContextModules{\n\t\tPromptManager:"
   if (!source.includes("app.startupTrace = tenjiStartupTrace")) {
