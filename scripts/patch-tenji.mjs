@@ -114,7 +114,7 @@ const serverUrlWrapper = [
   '            void setServerUrl("http://127.0.0.1:43211")',
   "        }",
   '        router.replace("/(app)/(tabs)/(library)")',
-  "    }, [serverUrl, setServerUrl, pathname])"
+  "    }, [serverUrl, setServerUrl, pathname])",
   "",
   "    return <>{children}</>",
   "}",
