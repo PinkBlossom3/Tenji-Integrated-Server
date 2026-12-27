@@ -48,7 +48,25 @@ if (!swift.includes("private static func appendDiagnosticLog")) {
 
   static func readDiagnosticsLog() -> [String: Any] {
     appendDiagnosticLog("Diagnostics log requested")
-    let content = (try? String(contentsOf: diagnosticsLogURL, encoding: .utf8)) ?? ""
+    var sections: [String] = []
+    let textURLs = [
+      diagnosticsLogURL,
+      diagnosticsDirURL.appendingPathComponent("go-startup.log")
+    ]
+    for url in textURLs {
+      if let value = try? String(contentsOf: url, encoding: .utf8), !value.isEmpty {
+        sections.append("===== \\(url.lastPathComponent) =====\\n\\(value)")
+      }
+    }
+    let crashDirectoryURL = diagnosticsDirURL.appendingPathComponent("crash", isDirectory: true)
+    if let urls = try? FileManager.default.contentsOfDirectory(at: crashDirectoryURL, includingPropertiesForKeys: nil) {
+      for url in urls.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+        if let value = try? String(contentsOf: url, encoding: .utf8), !value.isEmpty {
+          sections.append("===== crash/\\(url.lastPathComponent) =====\\n\\(value)")
+        }
+      }
+    }
+    let content = sections.joined(separator: "\\n\\n")
     return ["path": diagnosticsLogURL.path, "directory": diagnosticsDirURL.path, "content": content]
   }
 

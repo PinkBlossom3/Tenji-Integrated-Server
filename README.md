@@ -7,9 +7,11 @@ Integration workspace for embedding the Seanime Go backend directly into Tenji, 
 - Builds the Seanime Go backend as an iOS framework with gomobile.
 - Embeds the backend web UI into the Go mobile package.
 - Injects the existing Seanime native Expo module into Tenji.
-- Starts the embedded server automatically on first launch and restarts it on later launches whenever Tenji is configured to use its local server.
-- Connects Tenji to the local server at `http://127.0.0.1:43211`.
+- Automatically configures `http://127.0.0.1:43211` as Tenji's server URL on first launch, without showing the Change Server URL setup screen. This only configures the address; it does not start the embedded server.
+- Starts and stops the embedded server manually from Settings → App → Embedded Server. The server runs only while Tenji remains in the foreground.
 - Adds **Settings → App → Embedded Server**, with native process state, keep-alive state, data directory, HTTP reachability check, start, stop, and refresh controls.
+- Adds **Settings → AniList Token Login**, with a token-entry flow that uses Seanime's existing `/api/v1/auth/login` and `/api/v1/auth/logout` endpoints, refreshes account-backed metadata after login, and stores the token in Seanime's server database.
+- Masks the pasted access token while entering it and provides an AniList authorization link to obtain a fresh token.
 - Adds **Settings → Extensions & Plugins**, using Seanime's real extension APIs and marketplace: browse and filter plugins/providers by type and language, install from marketplace or manifest, import repositories, enable/disable, uninstall, update safe extensions, approve plugin permissions, and edit extension preferences.
 - Keeps the server-side plugin runtime and marketplace API in the embedded Seanime backend; the Tenji screen does not replace or emulate that runtime.
 - Native Tenji can manage, install, configure, and authorize plugins. For plugins that provide custom trays or panels in Seanime's web client, the Extensions & Plugins screen also provides an **Open Seanime web interface** shortcut to the embedded server in the device browser; those custom web panels are not rendered inside Tenji's native screens.

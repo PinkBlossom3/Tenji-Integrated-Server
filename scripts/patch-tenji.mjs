@@ -63,7 +63,8 @@ if (!profile.includes('label="Extensions & Plugins"')) {
   if (!profile.includes(marker)) throw new Error("Could not find settings insertion point for Extensions & Plugins");
   const entry = '                        <ProfileMenuItem\n                            icon="apps-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
   profile = profile.replace(marker, entry + marker);
-  write(profilePath, profile);
+  profile = profile.replace('router.push("/(out)/set-server-url" as never)', 'router.push("/(out)/set-server-url?manual=1" as never)')
+write(profilePath, profile);
 }
 if (!profile.includes('label="Embedded Server"')) {
   const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
@@ -73,6 +74,131 @@ if (!profile.includes('label="Embedded Server"')) {
   write(profilePath, profile);
 }
 
+
+if (!profile.includes('label="AniList Token Login"')) {
+  const marker = '                    {activeStream ? (';
+  if (!profile.includes(marker)) throw new Error("Could not find AniList settings insertion point");
+  const entry = '                        <RowDivider />\n                        <ProfileMenuItem\n                            icon="key-outline"\n                            label="AniList Token Login"\n                            detail="Sign in with an AniList access token"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/anilist-login" as never)}\n                        />\n                    </ProfileMenuSection>\n\n';
+  const close = profile.lastIndexOf('                    </ProfileMenuSection>', profile.indexOf(marker));
+  if (close < 0) throw new Error("Could not find AniList settings section");
+  profile = profile.slice(0, close) + entry + profile.slice(profile.indexOf(marker));
+  write(profilePath, profile);
+}
+
+
+const anilistLoginPath = "app/(app)/(tabs)/(profile)/anilist-login.tsx";
+const anilistLoginScreen = `import { useLogin, useLogout } from "@/api/hooks/auth.hooks"
+import { useCurrentUser, useServerStatus } from "@/atoms/server.atoms"
+import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Text } from "@/components/ui/text"
+import { useIOSScrollRefreshRateWorkaround } from "@/hooks/use-ios-scroll-refresh-rate-workaround"
+import { Ionicons } from "@expo/vector-icons"
+import * as React from "react"
+import { ActivityIndicator, Alert, Linking, Platform, ScrollView, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { Redirect } from "expo-router"
+
+export default function AniListLoginScreen() {
+    if (Platform.isTV) return <Redirect href="/(app)/(tabs)/(profile)" />
+    return <MobileAniListLoginScreen />
+}
+
+function MobileAniListLoginScreen() {
+    const insets = useSafeAreaInsets()
+    const user = useCurrentUser()
+    const status = useServerStatus()
+    const [token, setToken] = React.useState("")
+    const login = useLogin()
+    const logout = useLogout()
+    useIOSScrollRefreshRateWorkaround()
+
+    const openAniList = React.useCallback(async () => {
+        const clientId = status?.anilistClientId || "15168"
+        const url = \`https://anilist.co/api/v2/oauth/authorize?client_id=\${encodeURIComponent(clientId)}&response_type=token\`
+        try {
+            await Linking.openURL(url)
+        } catch {
+            Alert.alert("Unable to open AniList", "Open https://anilist.co and sign in to obtain an access token.")
+        }
+    }, [status?.anilistClientId])
+
+    const submitToken = React.useCallback(() => {
+        const value = token.trim()
+        if (!value) {
+            Alert.alert("Token required", "Paste your AniList access token before continuing.")
+            return
+        }
+        login.mutate({ token: value })
+    }, [login, token])
+
+    const handleLogout = React.useCallback(() => {
+        Alert.alert("Log out of AniList?", "Your AniList token will be removed from this Seanime server.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Log Out", style: "destructive", onPress: () => logout.mutate() },
+        ])
+    }, [logout])
+
+    return (
+        <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+            <ProfileSubpageHeader title="AniList Login" detail="Connect AniList for metadata and your anime and manga lists." />
+            <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+                <View className="gap-4">
+                    <View className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 gap-2">
+                        <View className="flex-row items-center gap-2">
+                            <Ionicons name={user?.viewer?.name ? "checkmark-circle" : "person-circle-outline"} size={22} color={user?.viewer?.name ? "#4ade80" : "rgba(255,255,255,0.65)"} />
+                            <Text className="text-base font-semibold text-foreground">
+                                {user?.viewer?.name ? \`Connected as \${user.viewer.name}\` : "Not connected to AniList"}
+                            </Text>
+                        </View>
+                        <Text className="text-sm leading-5 text-white/50">
+                            {user?.viewer?.name ? "AniList authentication is active. Metadata and account-backed features can use your AniList account." : "An AniList access token is required for account-backed metadata. Obtain a token from AniList, then paste it below."}
+                        </Text>
+                    </View>
+                    <View className="gap-2">
+                        <Text className="text-sm font-medium text-foreground">1. Get an AniList access token</Text>
+                        <Button variant="secondary" onPress={openAniList}>
+                            <Text>Open AniList authorization</Text>
+                        </Button>
+                        <Text className="text-xs leading-5 text-white/40">
+                            Sign in and authorize Seanime. Copy the access token value shown in the browser address after authorization.
+                        </Text>
+                    </View>
+                    <View className="gap-2">
+                        <Text className="text-sm font-medium text-foreground">2. Paste your access token</Text>
+                        <Input value={token} onChangeText={setToken} placeholder="Paste AniList access token" autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="password" returnKeyType="done" editable={!login.isPending} />
+                        <Button onPress={submitToken} disabled={!token.trim() || login.isPending}>
+                            {login.isPending ? <ActivityIndicator color="white" /> : <Text>Log in with token</Text>}
+                        </Button>
+                    </View>
+                    {user?.viewer?.name ? (
+                        <Button variant="destructive" onPress={handleLogout} disabled={logout.isPending}>
+                            {logout.isPending ? <ActivityIndicator color="white" /> : <Text>Log out of AniList</Text>}
+                        </Button>
+                    ) : null}
+                    <Text className="text-xs leading-5 text-white/35">
+                        Your token is sent to your configured Seanime server and stored using Seanime's existing account database.
+                    </Text>
+                </View>
+            </ScrollView>
+        </View>
+    )
+}
+\`;
+if (!fs.existsSync(path.join(root, anilistLoginPath))) write(anilistLoginPath, anilistLoginScreen);
+
+const authHooksPath = "src/api/hooks/auth.hooks.ts";
+let authHooks = read(authHooksPath);
+const logoutStatusMarker = '        onSuccess: async () => {\\n            toast.success("Successfully logged out")';
+if (authHooks.includes(logoutStatusMarker)) {
+  authHooks = authHooks.replace(logoutStatusMarker, '        onSuccess: async data => {\\n            setServerStatus(data)\\n            toast.success("Successfully logged out")');
+  write(authHooksPath, authHooks);
+} else if (!authHooks.includes('onSuccess: async data => {\\n            setServerStatus(data)\\n            toast.success("Successfully logged out")')) {
+  throw new Error("Could not patch AniList logout status refresh");
+}
+
+
 const layoutPath = "app/(app)/(tabs)/(profile)/_layout.tsx";
 let layout = read(layoutPath);
 if (!layout.includes('name="embedded-server"')) {
@@ -81,6 +207,9 @@ if (!layout.includes('name="embedded-server"')) {
 if (!layout.includes('name="extensions-and-plugins"')) {
   layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="extensions-and-plugins" />');
 }
+if (!layout.includes('name="anilist-login"')) {
+  layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="anilist-login" />');
+}
 write(layoutPath, layout);
 
 for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-server/src/index.ts", "app/(app)/(tabs)/(profile)/embedded-server.tsx", "app/(app)/(tabs)/(profile)/extensions-and-plugins.tsx"]) {
@@ -88,124 +217,56 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 }
 
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
-let wrapper = read(wrapperPath);
-wrapper = wrapper.replace('import { Alert, Image, View } from "react-native"', 'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"');
-if (!wrapper.includes('from "seanime-server"')) {
-  wrapper = wrapper.replace(
-    'import { ApiLoaders } from "@/api/components/api-loaders"',
-    'import { startServer, stopServer, getStatus } from "seanime-server"\nimport { ApiLoaders } from "@/api/components/api-loaders"'
-  );
-}
-const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(");
-const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(");
-if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries");
-const serverUrlWrapper = `export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {
-    const serverUrl = useServerUrl()
-    const setServerUrl = useSetServerUrl()
-    const pathname = usePathname()
-    const [isProvisioning, setIsProvisioning] = React.useState(!serverUrl || serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:"))
-    const [startupError, setStartupError] = React.useState<string | null>(null)
-    const [retryCount, setRetryCount] = React.useState(0)
-    const [showExternalSetup, setShowExternalSetup] = React.useState(false)
-
-    React.useEffect(() => {
-        let cancelled = false
-        async function checkServerUrl() {
-            const isEmbeddedServer = !serverUrl || serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:")
-            if (!isEmbeddedServer) {
-                setShowExternalSetup(false)
-                setIsProvisioning(false)
-                if (pathname !== "/set-server-url") router.replace("/(app)/(tabs)/(library)")
-                return
-            }
-
-            // Start the embedded backend on first launch and every later launch.
-            setIsProvisioning(true)
-            setStartupError(null)
-            try {
-                const current = await getStatus()
-                let status = current.isRunning
-                    ? current
-                    : await startServer({ port: 43211 })
-                if (cancelled) return
-                let localUrl = status.url || "http://127.0.0.1:43211"
-                const waitUntilReady = async (url: string) => {
-                    const startupDeadline = Date.now() + 20000
-                    while (!cancelled && Date.now() < startupDeadline) {
-                        const controller = new AbortController()
-                        const timeout = setTimeout(() => controller.abort(), 1500)
-                        try {
-                            const response = await fetch(url + "/api/v1/status", { signal: controller.signal })
-                            if (response.ok) {
-                                const payload = await response.json() as { data?: { serverReady?: boolean } }
-                                if (payload.data?.serverReady === true) return true
-                            }
-                        } catch {
-                            // The native server process may be running before Echo is ready.
-                        } finally {
-                            clearTimeout(timeout)
-                        }
-                        await new Promise(resolve => setTimeout(resolve, 500))
-                    }
-                    return false
-                }
-                let ready = await waitUntilReady(localUrl)
-                // A stale native "running" flag can survive a failed server startup.
-                // Recover once automatically instead of trapping the user on this screen.
-                if (!cancelled && !ready && current.isRunning) {
-                    await stopServer()
-                    status = await startServer({ port: 43211 })
-                    localUrl = status.url || "http://127.0.0.1:43211"
-                    ready = await waitUntilReady(localUrl)
-                }
-                if (cancelled) return
-                if (!ready) throw new Error("The embedded Seanime server did not become ready after startup and one recovery attempt.")
-                await setServerUrl(localUrl)
-                if (!cancelled) {
-                    setIsProvisioning(false)
-                    router.replace("/(app)/(tabs)/(library)")
-                }
-            } catch (error) {
-                if (!cancelled) {
-                    setIsProvisioning(false)
-                    setStartupError(error instanceof Error ? error.message : "The embedded server could not start.")
-                }
-            }
-        }
-
-        void checkServerUrl()
-        return () => { cancelled = true }
-    }, [serverUrl, setServerUrl, retryCount])
-
-    if (showExternalSetup) return <>{children}</>
-
-    if (startupError) {
-        return (
-            <View className="flex-1 items-center justify-center bg-background gap-4 px-8">
-                <Text className="text-xl font-semibold text-foreground">Could not start Seanime</Text>
-                <Text className="text-sm text-muted-foreground text-center">{startupError}</Text>
-                <TouchableOpacity accessibilityRole="button" onPress={() => setRetryCount(value => value + 1)} className="w-full max-w-xs rounded-full bg-primary p-4 items-center">
-                    <Text className="font-semibold text-primary-foreground">Retry server startup</Text>
-                </TouchableOpacity>
-                <TouchableOpacity accessibilityRole="button" onPress={() => { setShowExternalSetup(true); router.replace("/(out)/set-server-url") }} className="w-full max-w-xs rounded-full border border-border p-4 items-center">
-                    <Text className="font-semibold text-foreground">Connect to another server</Text>
-                </TouchableOpacity>
-            </View>
-        )
-    }
-
-    return isProvisioning ? (
-        <View className="flex-1 items-center justify-center bg-background gap-4">
-            <ActivityIndicator size="large" />
-            <Text className="text-base text-foreground">Starting your embedded Seanime server…</Text>
-            <Text className="text-sm text-muted-foreground">Tenji will connect automatically when the server is ready.</Text>
-        </View>
-    ) : <>{children}</>
-}
-
-`;
-wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd);
+let wrapper = read(wrapperPath)
+// Keep the application bootstrap independent from the embedded Go runtime.
+wrapper = wrapper.replace('import { router, usePathname } from "expo-router"', 'import { router, useLocalSearchParams, usePathname } from "expo-router"')
+wrapper = wrapper.replace('router.push("/(out)/set-server-url")', 'router.push("/(out)/set-server-url?manual=1")')
+wrapper = wrapper.replace(
+  'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"',
+  'import { Alert, Image, View } from "react-native"',
+)
+wrapper = wrapper.replace('import { startServer, stopServer, getStatus } from "seanime-server"\n', "")
+const wrapperStart = wrapper.indexOf("export function ServerUrlWrapper(")
+const wrapperEnd = wrapper.indexOf("export function ServerDataWrapper(")
+if (wrapperStart < 0 || wrapperEnd < 0) throw new Error("Could not locate ServerUrlWrapper boundaries")
+const serverUrlWrapper = [
+  "export function ServerUrlWrapper({ children }: { children: React.ReactNode }) {",
+  "    const serverUrl = useServerUrl()",
+  "    const setServerUrl = useSetServerUrl()",
+  "    const pathname = usePathname()",
+  "    const params = useLocalSearchParams<{ manual?: string }>()",
+  "    const didResolveInitialRoute = React.useRef(false)",
+  "",
+  "    React.useEffect(() => {",
+  '        if (pathname === "/set-server-url" && params.manual === "1") return',
+  "        if (didResolveInitialRoute.current) return",
+  "        didResolveInitialRoute.current = true",
+  "        if (!serverUrl) {",
+  "            // Configure localhost as the default target, but do not start it.",
+  '            void setServerUrl("http://127.0.0.1:43211")',
+  "        }",
+  '        router.replace("/(app)/(tabs)/(library)")',
+  "    }, [serverUrl, setServerUrl, pathname, params.manual])",
+  "",
+  '    if (!serverUrl && pathname === "/set-server-url" && params.manual !== "1") return null',
+  "    return <>{children}</>",
+  "}",
+  "",
+].join("\n")
+wrapper = wrapper.slice(0, wrapperStart) + serverUrlWrapper + wrapper.slice(wrapperEnd)
 write(wrapperPath, wrapper);
+const offlineFallbackAnchor = "    const effectiveStatus = _serverStatus || cachedStatus\n    const requiresServerAuth = !!effectiveStatus?.serverHasPassword"
+if (!wrapper.includes("isEmbeddedServerUrl")) {
+  if (!wrapper.includes(offlineFallbackAnchor)) throw new Error("Could not locate offline server fallback insertion point")
+  wrapper = wrapper.replace(offlineFallbackAnchor, `    const effectiveStatus = _serverStatus || cachedStatus
+    const isEmbeddedServerUrl = !!serverUrl && (serverUrl.startsWith("http://127.0.0.1:") || serverUrl.startsWith("http://localhost:"))
+    React.useEffect(() => {
+        // If Seanime is stopped, finish opening Tenji in offline mode so Settings remains accessible.
+        if (isEmbeddedServerUrl && isError && !effectiveStatus && !manualOffline) setManualOffline(true)
+    }, [isEmbeddedServerUrl, isError, effectiveStatus, manualOffline, setManualOffline])
+    const requiresServerAuth = !!effectiveStatus?.serverHasPassword`)
+  write(wrapperPath, wrapper)
+}
 
 const finalProfile = read(profilePath);
 const finalLayout = read(layoutPath);
@@ -230,6 +291,8 @@ const verification = [
   [finalPackage.dependencies?.["react-native"] === "npm:react-native-tvos@0.88.1-0", "React Native TV 0.88.1 ABI aligned with Expo SDK 58"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
   [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS localhost ATS exception"],
+  [finalProfile.includes('label="AniList Token Login"'), "AniList token login settings entry"],
+  [fs.existsSync(path.join(root, "app/(app)/(tabs)/(profile)/anilist-login.tsx")), "AniList token login screen"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
@@ -241,12 +304,9 @@ const verification = [
   [finalExtensions.includes("Plugin tray settings"), "Plugin tray settings"],
   [finalExtensions.includes("useSetPluginSettingsPinnedTrays"), "Pinned plugin tray API"],
   [finalLayout.includes('name="embedded-server"'), "Embedded Server settings route"],
-  [finalWrapper.includes('from "seanime-server"'), "Native server module import"],
-  [finalWrapper.includes("import { startServer, stopServer, getStatus } from \"seanime-server\""), "Native server start, stop, and status APIs"],
-  [finalWrapper.includes("await stopServer()") && finalWrapper.includes("one recovery attempt"), "Stale server automatic recovery"],
-  [finalWrapper.includes("payload.data?.serverReady === true"), "Backend initialization readiness check"],
-  [finalWrapper.includes("Retry server startup"), "First-launch retry screen"],
-  [finalWrapper.includes("setShowExternalSetup(true)"), "External server setup fallback"],
+  [!finalWrapper.includes("seanime-server") && !finalWrapper.includes("startServer(") && !finalWrapper.includes("getStatus("), "No server module or startup call during app bootstrap"],
+  [finalWrapper.includes("http://127.0.0.1:43211") && finalWrapper.includes("setServerUrl"), "Local server URL configured without starting it"],
+  [finalWrapper.includes("didResolveInitialRoute.current") && finalWrapper.includes("if (didResolveInitialRoute.current) return"), "Initial route redirect runs once and does not hijack settings navigation"],
   [torrentHooks.includes("useTorrentstreamStartStream") && torrentHooks.includes("useTorrentstreamStopStream"), "Torrent stream start and stop API hooks"],
   [torrentEndpoints.includes("/api/v1/torrentstream/start") && torrentEndpoints.includes("/api/v1/torrentstream/stop"), "Seanime torrent streaming HTTP endpoints"],
   [torrentController.includes("useTorrentstreamStartStream") && torrentController.includes("startTorrentStream"), "Torrent stream controller"],
@@ -259,4 +319,4 @@ for (const [passed, name] of verification) {
   if (!passed) throw new Error("Integration verification failed: " + name);
 }
 
-console.log("Embedded server, Extensions & Plugins marketplace, automatic first-launch provisioning, Settings routes, and Expo plugin integrated and verified.");
+console.log("Embedded server, Extensions & Plugins marketplace, manual server startup, Settings routes, and Expo plugin integrated and verified.");
