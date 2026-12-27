@@ -86,7 +86,7 @@ if (!profile.includes('label="AniList Token Login"')) {
 
 
 const anilistLoginPath = "app/(app)/(tabs)/(profile)/anilist-login.tsx";
-const anilistLoginScreen = String.raw`import { useLogin, useLogout } from "@/api/hooks/auth.hooks"
+const anilistLoginScreen = `import { useLogin, useLogout } from "@/api/hooks/auth.hooks"
 import { useCurrentUser, useServerStatus } from "@/atoms/server.atoms"
 import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
 import { Button } from "@/components/ui/button"
