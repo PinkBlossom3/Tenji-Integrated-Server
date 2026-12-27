@@ -73,6 +73,120 @@ if (!profile.includes('label="Embedded Server"')) {
   write(profilePath, profile);
 }
 
+
+if (!profile.includes('label="AniList Token Login"')) {
+  const marker = '                    {activeStream ? (';
+  if (!profile.includes(marker)) throw new Error("Could not find AniList settings insertion point");
+  const entry = '                        <RowDivider />\n                        <ProfileMenuItem\n                            icon="key-outline"\n                            label="AniList Token Login"\n                            detail="Sign in with an AniList access token"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/anilist-login" as never)}\n                        />\n                    </ProfileMenuSection>\n\n';
+  const close = profile.lastIndexOf('                    </ProfileMenuSection>', profile.indexOf(marker));
+  if (close < 0) throw new Error("Could not find AniList settings section");
+  profile = profile.slice(0, close) + entry + profile.slice(profile.indexOf(marker));
+  write(profilePath, profile);
+}
+
+
+const anilistLoginPath = "app/(app)/(tabs)/(profile)/anilist-login.tsx";
+const anilistLoginScreen = String.raw\`import { useLogin, useLogout } from "@/api/hooks/auth.hooks"
+import { useCurrentUser, useServerStatus } from "@/atoms/server.atoms"
+import { ProfileSubpageHeader } from "@/components/features/profile/profile-menu"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Text } from "@/components/ui/text"
+import { useIOSScrollRefreshRateWorkaround } from "@/hooks/use-ios-scroll-refresh-rate-workaround"
+import { Ionicons } from "@expo/vector-icons"
+import * as React from "react"
+import { ActivityIndicator, Alert, Linking, Platform, ScrollView, View } from "react-native"
+import { useSafeAreaInsets } from "react-native-safe-area-context"
+import { Redirect } from "expo-router"
+
+export default function AniListLoginScreen() {
+    if (Platform.isTV) return <Redirect href="/(app)/(tabs)/(profile)" />
+    return <MobileAniListLoginScreen />
+}
+
+function MobileAniListLoginScreen() {
+    const insets = useSafeAreaInsets()
+    const user = useCurrentUser()
+    const status = useServerStatus()
+    const [token, setToken] = React.useState("")
+    const login = useLogin()
+    const logout = useLogout()
+    useIOSScrollRefreshRateWorkaround()
+
+    const openAniList = React.useCallback(async () => {
+        const clientId = status?.anilistClientId || "15168"
+        const url = \`https://anilist.co/api/v2/oauth/authorize?client_id=\${encodeURIComponent(clientId)}&response_type=token\`
+        try {
+            await Linking.openURL(url)
+        } catch {
+            Alert.alert("Unable to open AniList", "Open https://anilist.co and sign in to obtain an access token.")
+        }
+    }, [status?.anilistClientId])
+
+    const submitToken = React.useCallback(() => {
+        const value = token.trim()
+        if (!value) {
+            Alert.alert("Token required", "Paste your AniList access token before continuing.")
+            return
+        }
+        login.mutate({ token: value })
+    }, [login, token])
+
+    const handleLogout = React.useCallback(() => {
+        Alert.alert("Log out of AniList?", "Your AniList token will be removed from this Seanime server.", [
+            { text: "Cancel", style: "cancel" },
+            { text: "Log Out", style: "destructive", onPress: () => logout.mutate() },
+        ])
+    }, [logout])
+
+    return (
+        <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+            <ProfileSubpageHeader title="AniList Login" detail="Connect AniList for metadata and your anime and manga lists." />
+            <ScrollView className="flex-1" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
+                <View className="gap-4">
+                    <View className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 gap-2">
+                        <View className="flex-row items-center gap-2">
+                            <Ionicons name={user?.viewer?.name ? "checkmark-circle" : "person-circle-outline"} size={22} color={user?.viewer?.name ? "#4ade80" : "rgba(255,255,255,0.65)"} />
+                            <Text className="text-base font-semibold text-foreground">
+                                {user?.viewer?.name ? \`Connected as \${user.viewer.name}\` : "Not connected to AniList"}
+                            </Text>
+                        </View>
+                        <Text className="text-sm leading-5 text-white/50">
+                            {user?.viewer?.name ? "AniList authentication is active. Metadata and account-backed features can use your AniList account." : "An AniList access token is required for account-backed metadata. Obtain a token from AniList, then paste it below."}
+                        </Text>
+                    </View>
+                    <View className="gap-2">
+                        <Text className="text-sm font-medium text-foreground">1. Get an AniList access token</Text>
+                        <Button variant="secondary" onPress={openAniList}>
+                            <Text>Open AniList authorization</Text>
+                        </Button>
+                        <Text className="text-xs leading-5 text-white/40">
+                            Sign in and authorize Seanime. Copy the access token value shown in the browser address after authorization.
+                        </Text>
+                    </View>
+                    <View className="gap-2">
+                        <Text className="text-sm font-medium text-foreground">2. Paste your access token</Text>
+                        <Input value={token} onChangeText={setToken} placeholder="Paste AniList access token" autoCapitalize="none" autoCorrect={false} secureTextEntry textContentType="password" returnKeyType="done" editable={!login.isPending} />
+                        <Button onPress={submitToken} disabled={!token.trim() || login.isPending}>
+                            {login.isPending ? <ActivityIndicator color="white" /> : <Text>Log in with token</Text>}
+                        </Button>
+                    </View>
+                    {user?.viewer?.name ? (
+                        <Button variant="destructive" onPress={handleLogout} disabled={logout.isPending}>
+                            {logout.isPending ? <ActivityIndicator color="white" /> : <Text>Log out of AniList</Text>}
+                        </Button>
+                    ) : null}
+                    <Text className="text-xs leading-5 text-white/35">
+                        Your token is sent to your configured Seanime server and stored using Seanime's existing account database.
+                    </Text>
+                </View>
+            </ScrollView>
+        </View>
+    )
+}
+\`;
+if (!fs.existsSync(path.join(root, anilistLoginPath))) write(anilistLoginPath, anilistLoginScreen);
+
 const layoutPath = "app/(app)/(tabs)/(profile)/_layout.tsx";
 let layout = read(layoutPath);
 if (!layout.includes('name="embedded-server"')) {
@@ -80,6 +194,9 @@ if (!layout.includes('name="embedded-server"')) {
 }
 if (!layout.includes('name="extensions-and-plugins"')) {
   layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="extensions-and-plugins" />');
+}
+if (!layout.includes('name="anilist-login"')) {
+  layout = layout.replace('            <Stack.Screen name="index" />', '            <Stack.Screen name="index" />\n            <Stack.Screen name="anilist-login" />');
 }
 write(layoutPath, layout);
 
@@ -158,6 +275,8 @@ const verification = [
   [finalPackage.dependencies?.["react-native"] === "npm:react-native-tvos@0.88.1-0", "React Native TV 0.88.1 ABI aligned with Expo SDK 58"],
   [finalNativePlugin.includes("NSLocalNetworkUsageDescription"), "iOS local network usage description"],
   [finalNativePlugin.includes("NSAllowsLocalNetworking"), "iOS localhost ATS exception"],
+  [finalProfile.includes('label="AniList Token Login"'), "AniList token login settings entry"],
+  [fs.existsSync(path.join(root, "app/(app)/(tabs)/(profile)/anilist-login.tsx")), "AniList token login screen"],
   [finalProfile.includes('label="Embedded Server"'), "Embedded Server settings entry"],
   [finalProfile.includes('label="Extensions & Plugins"'), "Extensions & Plugins settings entry"],
   [finalLayout.includes('name="extensions-and-plugins"'), "Extensions & Plugins settings route"],
