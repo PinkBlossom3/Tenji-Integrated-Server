@@ -63,7 +63,8 @@ if (!profile.includes('label="Extensions & Plugins"')) {
   if (!profile.includes(marker)) throw new Error("Could not find settings insertion point for Extensions & Plugins");
   const entry = '                        <ProfileMenuItem\n                            icon="apps-outline"\n                            label="Extensions & Plugins"\n                            detail="Install plugins, browse the marketplace, and manage providers"\n                            onPress={() => router.push("/(app)/(tabs)/(profile)/extensions-and-plugins" as never)}\n                        />\n                        <RowDivider />\n';
   profile = profile.replace(marker, entry + marker);
-  write(profilePath, profile);
+  profile = profile.replace('router.push("/(out)/set-server-url" as never)', 'router.push("/(out)/set-server-url?manual=1" as never)')
+write(profilePath, profile);
 }
 if (!profile.includes('label="Embedded Server"')) {
   const marker = '                        <ProfileMenuItem\n                            icon="server-outline"\n                            label="Change Server URL"';
@@ -231,10 +232,11 @@ const serverUrlWrapper = [
   "    const serverUrl = useServerUrl()",
   "    const setServerUrl = useSetServerUrl()",
   "    const pathname = usePathname()",
+  "    const params = useLocalSearchParams<{ manual?: string }>()",
   "    const didResolveInitialRoute = React.useRef(false)",
   "",
   "    React.useEffect(() => {",
-  '        if (pathname === "/set-server-url") return',
+  '        if (pathname === "/set-server-url" && params.manual === "1") return',
   "        if (didResolveInitialRoute.current) return",
   "        didResolveInitialRoute.current = true",
   "        if (!serverUrl) {",
@@ -242,7 +244,7 @@ const serverUrlWrapper = [
   '            void setServerUrl("http://127.0.0.1:43211")',
   "        }",
   '        router.replace("/(app)/(tabs)/(library)")',
-  "    }, [serverUrl, setServerUrl, pathname])",
+  "    }, [serverUrl, setServerUrl, pathname, params.manual])",
   "",
   "    return <>{children}</>",
   "}",
