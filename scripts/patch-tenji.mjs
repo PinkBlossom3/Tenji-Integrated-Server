@@ -248,6 +248,7 @@ const serverUrlWrapper = [
   '        router.replace("/(app)/(tabs)/(library)")',
   "    }, [serverUrl, setServerUrl, pathname, params.manual])",
   "",
+  '    if (!serverUrl && pathname === "/set-server-url" && params.manual !== "1") return null',
   "    return <>{children}</>",
   "}",
   "",
