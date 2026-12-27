@@ -219,6 +219,8 @@ for (const required of ["plugins/withSeanimeServerNative.js", "modules/seanime-s
 const wrapperPath = "src/api/components/server-data-wrapper.tsx";
 let wrapper = read(wrapperPath)
 // Keep the application bootstrap independent from the embedded Go runtime.
+wrapper = wrapper.replace('import { router, usePathname } from "expo-router"', 'import { router, useLocalSearchParams, usePathname } from "expo-router"')
+wrapper = wrapper.replace('router.push("/(out)/set-server-url")', 'router.push("/(out)/set-server-url?manual=1")')
 wrapper = wrapper.replace(
   'import { ActivityIndicator, Alert, Image, TouchableOpacity, View } from "react-native"',
   'import { Alert, Image, View } from "react-native"',
