@@ -187,6 +187,17 @@ function MobileAniListLoginScreen() {
 \`;
 if (!fs.existsSync(path.join(root, anilistLoginPath))) write(anilistLoginPath, anilistLoginScreen);
 
+const authHooksPath = "src/api/hooks/auth.hooks.ts";
+let authHooks = read(authHooksPath);
+const logoutStatusMarker = '        onSuccess: async () => {\\n            toast.success("Successfully logged out")';
+if (authHooks.includes(logoutStatusMarker)) {
+  authHooks = authHooks.replace(logoutStatusMarker, '        onSuccess: async data => {\\n            setServerStatus(data)\\n            toast.success("Successfully logged out")');
+  write(authHooksPath, authHooks);
+} else if (!authHooks.includes('onSuccess: async data => {\\n            setServerStatus(data)\\n            toast.success("Successfully logged out")')) {
+  throw new Error("Could not patch AniList logout status refresh");
+}
+
+
 const layoutPath = "app/(app)/(tabs)/(profile)/_layout.tsx";
 let layout = read(layoutPath);
 if (!layout.includes('name="embedded-server"')) {
